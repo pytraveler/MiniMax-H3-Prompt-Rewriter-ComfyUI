@@ -12,6 +12,7 @@ import time
 from . import aspect, checks, guide_prompt, guides, library, memory, qwen_engine, qwen_models, qwen_prompt, repair, resident, system_prompts
 from .api_contract import ContractError, Generation, make_job, reference_manifest
 from .api_multimedia import REFERENCE_TYPES, Transport, arrange_references
+from . import refmod_stack as stacks
 from .api_text import read_answer
 from .api_writer import _announce_previews, _snapshots
 from .constants import RESOLUTIONS, duration_widget
@@ -74,6 +75,7 @@ class MiniMaxH3QwenRewriter:
             **{f"ref_{index}": (REFERENCE_TYPES, {"lazy": True, "tooltip": "IMAGE, VIDEO, AUDIO or decoded RefMod. Disable without disconnecting with the input checkbox. Audio requires an explicit description."}) for index in range(12)},
             "options": (OPTIONS_TYPE,),
             "aspect_ratio": ("STRING", {"forceInput": True, "tooltip": aspect.TOOLTIP}),
+            stacks.INPUT: (stacks.TYPE, {"lazy": True, "tooltip": stacks.TOOLTIP}),
         }, "hidden": {"unique_id": "UNIQUE_ID"}}
 
     RETURN_TYPES = ("STRING",) * len(TEXT_OUTPUTS) + (SLOTS_TYPE,)
@@ -99,8 +101,9 @@ class MiniMaxH3QwenRewriter:
         off = layout.get("off", [])
         if not isinstance(off, list):
             raise ValueError("Invalid disabled reference slots.")
-        return [name for name, value in inputs.items()
-                if name.startswith("ref_") and value is None and name not in off]
+        regular = [name for name, value in inputs.items()
+                   if name.startswith("ref_") and value is None and name not in off]
+        return regular + stacks.lazy_inputs(inputs, task == guide_prompt.REF_MODE, layout)
 
     @classmethod
     def VALIDATE_INPUTS(cls, model, bypass=False, repeat_last=False):
@@ -115,17 +118,25 @@ class MiniMaxH3QwenRewriter:
     async def execute(self, reference_layout, task, resolution, duration, model, prompt, system_prompt="",
                       greedy=False, seed=0, keep_model_loaded=False, bypass=False, repeat_last=False,
                       reference_instructions="{}", reference_descriptions="{}", library_pick="",
-                      options=None, aspect_ratio=None, unique_id=None, **references):
+                      options=None, aspect_ratio=None, unique_id=None, refmod_stack=None, **references):
         if task not in guide_prompt.ALL_MODES:
             raise ValueError("Unknown H3 task.")
         if any(type(value) is not bool for value in (greedy, keep_model_loaded, bypass, repeat_last)):
             raise ValueError("Invalid Qwen writer switches.")
-        assets = () if task == "T2VA" else arrange_references(references, reference_layout,
-                                                              reference_instructions, reference_descriptions)
-        handed = slot_bundle((one.spec.slot, one.spec.role, one.handed, one.spec.clip_audio) for one in assets)
-        manifest = reference_manifest(task, tuple(one.spec for one in assets))
-        reference_text = json.dumps([one.to_dict() for one in manifest], ensure_ascii=False, indent=2)
         progress = NodeProgress(unique_id)
+        supplied = stacks.expand(references, refmod_stack, reference_layout, task == guide_prompt.REF_MODE)
+        assets = () if task == "T2VA" else arrange_references(supplied, reference_layout,
+                                                              reference_instructions, reference_descriptions)
+        stacks.check_limits(((asset.spec.slot, asset.spec.role) for asset in assets), unique_id, 12)
+        if task == guide_prompt.REF_MODE and not assets and not bypass:
+            message = ("Ref2VA needs at least one enabled reference. Enable a connected reference "
+                       "input or a component of the RefMod Stack.")
+            progress.finish(message)
+            announce(unique_id, [("warn", message)], kind="refusal")
+            raise ContractError(message)
+        handed = slot_bundle((one.spec.slot, one.spec.role, one.handed, one.spec.clip_audio) for one in assets)
+        manifest = () if bypass and not assets else reference_manifest(task, tuple(one.spec for one in assets))
+        reference_text = json.dumps([one.to_dict() for one in manifest], ensure_ascii=False, indent=2)
         if bypass:
             if not isinstance(prompt, str):
                 raise ValueError("The original prompt must be text.")
@@ -137,7 +148,8 @@ class MiniMaxH3QwenRewriter:
         given = {"model": model, "task": task, "duration": duration, "resolution": ratio,
                  "prompt_file": settings.prompt_file, "options": asdict(settings),
                  "input_digest": hashlib.sha256(str((prompt, system_prompt, reference_layout,
-                                reference_instructions, reference_descriptions)).encode("utf-8", "replace")).hexdigest()}
+                                reference_instructions, reference_descriptions,
+                                stacks.id_signature(supplied))).encode("utf-8", "replace")).hexdigest()}
         chosen, saved = library.picked(library_pick, repeat_last, NODE, len(TEXT_OUTPUTS), unique_id,
                                       having=[one.spec.kind for one in assets], keep_loaded=keep_model_loaded)
         kept = None if saved is not None else memory.repeat(unique_id, NODE, repeat_last, given)

@@ -18,6 +18,7 @@ from dataclasses import dataclass, field, replace
 from fractions import Fraction
 
 from . import media, refmods
+from . import refmod_stack as stacks
 from .api_contract import ContractError, ReferenceSpec, finite_number, positive_int
 from .api_media import (MAX_IMAGES, MAX_REFERENCES, MAX_SOURCE_PIXELS, SLOT,
                         ImageReference, PreparedImage, PreparedVideoFrame, _mapping, prepare_images)
@@ -49,7 +50,7 @@ class PreparedAudio:
     wav: bytes = field(repr=False)
 
     def __post_init__(self):
-        if (not isinstance(self.slot, str) or SLOT.fullmatch(self.slot) is None
+        if (not _media_slot(self.slot)
                 or self.component not in ("media", "sound")
                 or any(not positive_int(value) for value in (
                     self.samples, self.sample_rate, self.source_sample_rate, self.source_channels))
@@ -84,16 +85,20 @@ class Transport:
         return [one.metadata() for one in (*self.images, *self.audios)]
 
 
+def _media_slot(name):
+    return isinstance(name, str) and bool(SLOT.fullmatch(name) or stacks.SLOT.fullmatch(name))
+
+
 def _slot_map(raw, label):
     found = _mapping(raw, label)
-    if any(not isinstance(key, str) or SLOT.fullmatch(key) is None for key in found):
+    if any(not _media_slot(key) for key in found):
         raise ContractError("Invalid reference text slots.")
     return found
 
 
 def arrange_references(supplied, raw_layout="{}", raw_instructions="{}", raw_descriptions="{}"):
     """Metadata only: disabled inputs and lazy audio waveforms are not read."""
-    if not isinstance(supplied, dict) or any(not isinstance(key, str) or SLOT.fullmatch(key) is None for key in supplied):
+    if not isinstance(supplied, dict) or any(not _media_slot(key) for key in supplied):
         raise ContractError("Invalid media reference inputs.")
     layout = _mapping(raw_layout, "reference layout")
     instructions = _slot_map(raw_instructions, "reference instructions")
@@ -102,16 +107,15 @@ def arrange_references(supplied, raw_layout="{}", raw_instructions="{}", raw_des
         raise ContractError("Unsupported reference layout fields.")
     for key in ("order", "off", "sound"):
         names = layout.get(key, [])
-        if not isinstance(names, list) or len(names) > MAX_REFERENCES or any(
-            not isinstance(name, str) or SLOT.fullmatch(name) is None for name in names
+        if not isinstance(names, list) or len(names) > MAX_REFERENCES + stacks.MAX_COMPONENTS + 1 or any(
+            not (_media_slot(name) or key == "off" and name == stacks.INPUT) for name in names
         ) or len(set(names)) != len(names):
             raise ContractError("Invalid reference layout slots.")
     roles = layout.get("roles", {})
-    if not isinstance(roles, dict) or any(not isinstance(key, str) or SLOT.fullmatch(key) is None
+    if not isinstance(roles, dict) or any(not _media_slot(key)
                                          or value not in ("Picture", "Subject", "Video") for key, value in roles.items()):
         raise ContractError("Invalid media reference roles.")
-    order = list(layout.get("order", []))
-    order += sorted(set(supplied) - set(order), key=lambda name: int(name[4:]))
+    order = stacks.ordered_slots(supplied, layout.get("order", []))
     assets = []
     for slot in order:
         original = supplied.get(slot)

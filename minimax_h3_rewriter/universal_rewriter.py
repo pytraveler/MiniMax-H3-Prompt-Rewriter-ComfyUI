@@ -57,6 +57,7 @@ import logging
 from comfy_api.latest import io
 
 from . import aspect, library, memory, snapshot, writer_8b, writer_omni
+from . import refmod_stack as stacks
 from .checks import KIND_TAG
 from .constants import (
     OUTPUT_FIELDS,
@@ -82,6 +83,7 @@ from .nodes import (
     valid_model,
 )
 from .progress import NodeProgress, announce
+from .prompt_template_omni import LABEL_PREFIX
 from .references import SLOTS_OUTPUT_TOOLTIP, SLOTS_TYPE, slot_bundle
 
 log = logging.getLogger(__name__)
@@ -524,6 +526,9 @@ class MiniMaxH3UniversalRewriter(io.ComfyNode):
                     optional=True,
                     tooltip=library.PICK_TOOLTIP,
                 ),
+                io.String.Input("reference_layout", default="{}", optional=True),
+                io.String.Input("reference_instructions", default="{}", optional=True),
+                stacks.input_socket(),
             ],
             outputs=[
                 io.String.Output(display_name="rewritten_prompt"),
@@ -569,6 +574,10 @@ class MiniMaxH3UniversalRewriter(io.ComfyNode):
         return named_verdicts(*verdicts)
 
     @classmethod
+    def check_lazy_status(cls, lora, task, reference_layout="{}", **inputs):
+        return stacks.lazy_inputs(inputs, lora == LORA_OMNI and task == REF_MODE, reference_layout)
+
+    @classmethod
     def execute(
         cls,
         lora,
@@ -595,6 +604,9 @@ class MiniMaxH3UniversalRewriter(io.ComfyNode):
         aspect_ratio=None,
         repeat_last=False,
         library_pick="",
+        reference_layout="{}",
+        reference_instructions="{}",
+        refmod_stack=None,
     ) -> io.NodeOutput:
         given = dict(locals())
         progress = NodeProgress(cls.hidden.unique_id)
@@ -611,6 +623,25 @@ class MiniMaxH3UniversalRewriter(io.ComfyNode):
         )
         sound = clip_sound_on(frame_switches)
         handed_on = handed_on_references(lora, task, connected, sound)
+        combined = None
+        active = lora == LORA_OMNI and task == REF_MODE
+        supplied = stacks.expand(connected, refmod_stack, reference_layout, active)
+        if active:
+            regular = omni_references(task, connected, sound)
+            _order, off, _roles = writer_omni.layout_of(reference_layout)
+            ordered = stacks.ordered_slots(supplied, _order)
+            by_slot = {ref.slot: ref for ref in regular}
+            for slot in supplied.keys() - connected.keys():
+                mod = supplied[slot]
+                by_slot[slot] = writer_omni.Reference(slot, mod.kind, mod.view, refmod=mod)
+            combined = writer_omni.with_instructions(
+                [by_slot[slot] for slot in ordered if slot not in off], reference_instructions,
+            )
+            stacks.check_limits(((ref.slot, LABEL_PREFIX[ref.kind]) for ref in combined), cls.hidden.unique_id)
+            handed_on = slot_bundle(
+                (ref.slot, LABEL_PREFIX[ref.kind], ref.handed, ref.sound) for ref in combined
+            )
+        given["refmod_stack"] = stacks.id_signature(supplied)
 
         if bypass:
             progress.finish("bypassed")
@@ -619,7 +650,8 @@ class MiniMaxH3UniversalRewriter(io.ComfyNode):
         chosen, saved = library.picked(
             library_pick, repeat_last, "MiniMaxH3UniversalRewriter", 1 + len(UNIVERSAL_FIELDS),
             cls.hidden.unique_id,
-            having=[KIND_OF_SLOT.get(name) for name in connected],
+            having=[ref.kind for ref in combined] if combined is not None
+            else [KIND_OF_SLOT.get(name) for name in connected],
             keep_loaded=keep_model_loaded,
         )
         if chosen is not None:
@@ -661,8 +693,11 @@ class MiniMaxH3UniversalRewriter(io.ComfyNode):
 
         turn = []
         if lora == LORA_OMNI:
+            refs = combined if combined is not None else omni_references(task, connected, sound)
+            if combined is not None:
+                writer_omni.refuse_unseen(refs, progress.node_id)
             turn = writer_omni.with_sounds(
-                omni_references(task, connected, sound), task, progress.node_id
+                refs, task, progress.node_id
             )
         having = (
             [reference.kind for reference in turn]
@@ -738,7 +773,8 @@ class MiniMaxH3UniversalRewriter(io.ComfyNode):
         memory.keep(
             cls.hidden.unique_id, "MiniMaxH3UniversalRewriter", outputs, given,
             references=snapshot.take(
-                (name, KIND_OF_SLOT.get(name), value) for name, value in connected.items()
+                ((ref.slot, ref.kind, ref.value) for ref in combined) if combined is not None else
+                ((name, KIND_OF_SLOT.get(name), value) for name, value in connected.items())
             ),
             fields=UNIVERSAL_FIELDS,
         )

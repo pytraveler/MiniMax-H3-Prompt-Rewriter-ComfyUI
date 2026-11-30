@@ -17,7 +17,7 @@ const STYLE = `
 .mmxlib-sub { font-size: 11px; color: var(--descrip-text, #999); margin: 0 0 14px; }
 .mmxlib-field { display: block; font-size: 11px; color: var(--descrip-text, #999);
     margin: 12px 0 4px; }
-.mmxlib-panel input[type="text"], .mmxlib-panel textarea, .mmxlib-panel select {
+.mmxlib-panel input[type="text"], .mmxlib-panel input[type="search"], .mmxlib-panel textarea, .mmxlib-panel select {
     width: 100%; box-sizing: border-box; font: inherit; font-size: 13px;
     padding: 6px 8px; border-radius: 6px; color: var(--input-text, #ddd);
     background: var(--comfy-input-bg, #2b2b2b);

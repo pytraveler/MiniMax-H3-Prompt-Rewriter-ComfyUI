@@ -178,6 +178,28 @@ def test_bypass_does_not_add_a_required_audio_description(node_boundary, monkeyp
     assert notices == []
 
 
+def test_ref2va_bypass_passes_original_prompt_when_all_references_are_disabled(node_boundary, monkeypatch):
+    notices, _progress = node_boundary
+    monkeypatch.setattr(qwen_prompt, "prepare", forbid_work)
+    result = call_node(bypass=True, reference_layout='{"off":["ref_0"]}')
+    assert result[0] == "Use this sound."
+    assert result[-5] == "[]"
+    assert json.loads(result[-2])["generations"] == 0
+    assert all(result[-1][kind] == [] for kind in ("pictures", "videos", "audios"))
+    assert notices == []
+
+
+def test_ref2va_without_active_references_names_the_input_controls(node_boundary, monkeypatch):
+    notices, progress = node_boundary
+    monkeypatch.setattr(qwen_prompt, "prepare", forbid_work)
+    with pytest.raises(ContractError, match="enabled reference") as caught:
+        call_node(reference_layout='{"off":["ref_0"]}')
+    message = str(caught.value)
+    assert "RefMod Stack" in message and "connected reference input" in message
+    assert notices == [("notice-test", [("warn", message)], "refusal")]
+    assert (message, True) in progress
+
+
 def test_repeat_keeps_its_existing_no_media_work_path(node_boundary, monkeypatch):
     notices, _progress = node_boundary
     monkeypatch.setattr(qwen_prompt, "prepare", forbid_work)

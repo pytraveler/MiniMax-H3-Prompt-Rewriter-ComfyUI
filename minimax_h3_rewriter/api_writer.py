@@ -8,6 +8,7 @@ import time
 from dataclasses import replace
 
 from . import api_config, checks, guide_prompt, guides, library, memory, previews, snapshot, system_prompts
+from . import refmod_stack as stacks
 from .api_client import ApiClient, ApiError, prepare_payload, validate_job
 from .api_contract import ContractError, Generation, make_job, reference_manifest
 from .api_media import MAX_REFERENCES
@@ -161,6 +162,7 @@ class MiniMaxH3ApiUniversalWriter:
             "bypass": ("BOOLEAN", {"default": False, "tooltip": "Pass the original prompt and enabled original references through without an API request, guide access or media conversion."}),
             "options": (OPTIONS_TYPE, {"tooltip": "Connect MiniMax-H3 API Writer Options to set generation and media-copy parameters. Connected options override the legacy settings retained by old workflows."}),
             "model": ("STRING", {"default": "", "tooltip": "Empty uses the profile default. An explicit model ID must be allowed locally by this connection profile. Refresh models reads /models; it does not load or switch server processes."}),
+            stacks.INPUT: (stacks.TYPE, {"lazy": True, "tooltip": stacks.TOOLTIP}),
         }, "hidden": {"unique_id": "UNIQUE_ID"}}
 
     RETURN_TYPES = ("STRING",) * len(TEXT_OUTPUTS) + (SLOTS_TYPE,)
@@ -183,21 +185,27 @@ class MiniMaxH3ApiUniversalWriter:
         except api_config.ConfigError:
             return float("nan")
 
+    def check_lazy_status(self, task, reference_layout="{}", **inputs):
+        return stacks.lazy_inputs(inputs, task == guide_prompt.REF_MODE, reference_layout)
+
     async def execute(self, profile_id, task, prompt, resolution, duration, max_tokens=4096,
                 system_prompt="", validation="h3", response_format="text", temperature=-1.0,
                 seed=-1, timeout_seconds=180.0, repair_once=False, auto_download_guide=True,
                 unique_id=None, reference_layout="{}", reference_instructions="{}", image_max_side=1024,
                 repeat_last=False, library_pick="", media_mode="native", reference_descriptions="{}",
                 video_max_frames=8, video_sample_seconds=1.0, video_max_seconds=15.0, batch_video_fps=24.0,
-                audio_max_seconds=30.0, audio_sample_rate=16000, bypass=False, options=None, model="", **references):
+                audio_max_seconds=30.0, audio_sample_rate=16000, bypass=False, options=None, model="",
+                refmod_stack=None, **references):
         if task not in guide_prompt.ALL_MODES:
             raise ContractError("Unknown H3 task.")
         if any(name not in {f"ref_{index}" for index in range(MAX_REFERENCES)} for name in references):
             raise ContractError("Unknown API writer input.")
         if type(repeat_last) is not bool or type(bypass) is not bool or not isinstance(library_pick, str):
             raise ContractError("Invalid bypass, repeat or library options.")
-        assets = () if task == "T2VA" else arrange_references(references, reference_layout, reference_instructions,
+        supplied = stacks.expand(references, refmod_stack, reference_layout, task == guide_prompt.REF_MODE)
+        assets = () if task == "T2VA" else arrange_references(supplied, reference_layout, reference_instructions,
                                                            reference_descriptions)
+        stacks.check_limits(((asset.spec.slot, asset.spec.role) for asset in assets), unique_id, MAX_REFERENCES)
         if bypass:
             if not isinstance(prompt, str):
                 raise ContractError("The original prompt must be text.")
@@ -231,7 +239,8 @@ class MiniMaxH3ApiUniversalWriter:
                  "validation": validation, "response_format": response_format,
                  "image_max_side": image_max_side, "max_tokens": max_tokens, "media_mode": media_mode,
                  "input_digest": hashlib.sha256(str((prompt, system_prompt, reference_layout,
-                                                      reference_instructions, reference_descriptions)).encode("utf-8", "replace")).hexdigest()}
+                                                      reference_instructions, reference_descriptions,
+                                                      stacks.id_signature(supplied))).encode("utf-8", "replace")).hexdigest()}
         chosen, saved = library.picked(library_pick, repeat_last, NODE, len(TEXT_OUTPUTS), unique_id,
                                       having=[one.spec.kind for one in assets])
         if saved is not None:

@@ -28,6 +28,7 @@ for _module_name, _label in (
     ("reference_adapter", "Reference Adapter"),
     ("reference_slots", "Reference Slots"),
     ("refmod_node", "RefMod"),
+    ("refmod_stack_node", "RefMod Stack"),
     ("reference_encode", "Reference Encode"),
     ("ph3_node", "P-H3 Prompt Writer"),
     ("image_writer", "MiniMax-H3 Image Prompt Writer"),

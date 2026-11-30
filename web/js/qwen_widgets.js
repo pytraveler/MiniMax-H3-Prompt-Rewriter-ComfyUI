@@ -1,4 +1,5 @@
 import { app } from "../../scripts/app.js";
+import { STACK, stackAvailable, stackConnected } from "./refmod_stack.js";
 import { addDurationLimit, applyDurationCeiling } from "./duration_limit.js";
 import { entriesOf, layoutOf, toggleReference, editInstruction, startGesture, syncSlots } from "./api_writer_widgets.js";
 import { apiInputSwitches } from "./api_writer_slots.js";
@@ -61,7 +62,8 @@ function render(node) {
             warning.title = `${entry.role} ${entry.number} (${entry.name}): Qwen cannot hear reference audio. `
                 + `It reads your sound description. Click ! or + instr, fill '${field}', then 'Save instructions'. `
                 + (entry.sound ? "To keep only the video, click the chip's top label to turn off sound."
-                    : "To omit this audio, disable its input checkbox.");
+                    : entry.stack ? "To omit this audio, click the body of its chip."
+                        : "To omit this audio, disable its input checkbox.");
             warning.setAttribute("aria-label", warning.title);
             warning.onclick = (event) => { event.stopPropagation(); editInstruction(node, entry, true); };
             role.classList.add("mmx-qwen-audio-role");
@@ -70,15 +72,18 @@ function render(node) {
         chip.addEventListener("pointerdown", (event) => startGesture(node, chip, role, entry, event, task === "Ref2VA"));
         state.strip.appendChild(chip);
     }
-    if (!entries.length) state.strip.textContent = "Connect IMAGE, VIDEO, AUDIO or a decoded RefMod to ref_0.";
+    if (!entries.length) state.strip.textContent = stackConnected(node) ? "Run Ref2VA to load the RefMod Stack chips."
+        : "Connect IMAGE, VIDEO, AUDIO or a decoded RefMod to ref_0.";
     const family = checkpointFamily(widgetNamed(node, "model")?.value);
     renderSegments(state.tasks, widgetValues(node, "task").map((name) => {
         const wanted = { I2VA: 1, L2VA: 1, FL2VA: 2 }[name];
-        const pictures = enabled.filter((entry) => entry.role === "Picture" && entry.kind === "image").length;
+        const regular = enabled.filter((entry) => !entry.stack);
+        const pictures = regular.filter((entry) => entry.role === "Picture" && entry.kind === "image").length;
         const why = family && (name === "Ref2VA") !== (family === "Ref2VA")
             ? `${family} checkpoint: select the other checkpoint family in Model list to use ${name}.`
-            : name === "Ref2VA" && !enabled.length ? "Connect and enable a reference."
-            : wanted !== undefined && (pictures !== wanted || enabled.length !== wanted)
+            : name === "Ref2VA" && !enabled.length && !stackAvailable(node, layoutOf(node).off)
+                ? "Connect and enable a reference."
+            : wanted !== undefined && (pictures !== wanted || regular.length !== wanted)
                 ? `${name} needs ${wanted} enabled Picture frame(s), in first/last order.` : "";
         return { label: name, on: name === task, shut: !!why, title: why || name,
             pick: () => setWidgetValue(node, "task", name) };
@@ -216,7 +221,7 @@ app.registerExtension({
         if (nodeData.name !== NODE) return;
         addDurationLimit(nodeType, nodeData);
         repaintOn(nodeType, build);
-        addSlotSwitches(nodeType, { prefixes: ["ref_"], enabled: (node, name) => !layoutOf(node).off.includes(name), toggle: toggleReference });
+        addSlotSwitches(nodeType, { prefixes: ["ref_", STACK], enabled: (node, name) => !layoutOf(node).off.includes(name), toggle: toggleReference });
         namedWidgetOrder(nodeType);
         const removed = nodeType.prototype.onRemoved;
         nodeType.prototype.onRemoved = function () {

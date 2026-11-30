@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import logging
 import math
+from dataclasses import replace
 
 from comfy_api.latest import io
 
@@ -170,6 +171,7 @@ class MiniMaxH3ReferenceEncode(io.ComfyNode):
         blocks: list[dict] = []
         notes: list[str] = []
         unencoded = {"visual": 0, "audio": 0}
+        decoded_refmods = {}
 
         def present(mod: refmods.RefMod) -> None:
             if mod.kind in refmods.VISUAL_KINDS and mod.pictures is None:
@@ -180,8 +182,14 @@ class MiniMaxH3ReferenceEncode(io.ComfyNode):
                         f"has to be shown it as pictures. Connect the MiniMax-H3 video VAE to "
                         f"'vae' here, or to that RefMod node's 'vae'.",
                     )
-                progress.text(f"decoding RefMod '{mod.name}'", force=True)
-                refmods.decode_pictures(mod, vae)
+                key = id(mod.latent)
+                if key not in decoded_refmods:
+                    progress.text(f"decoding RefMod '{mod.name}'", force=True)
+                    decoded = replace(mod)
+                    refmods.decode_pictures(decoded, vae)
+                    decoded_refmods[key] = decoded
+                decoded = decoded_refmods[key]
+                mod = replace(mod, pictures=decoded.pictures, times=decoded.times, decoded=decoded.decoded)
             items.append(refmods.encoder_item(mod))
             blocks.append(refmods.block(mod))
 

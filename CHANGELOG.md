@@ -6,6 +6,19 @@ The version in `pyproject.toml`, the git tag and the release on GitHub always sa
 the same thing; the release workflow refuses a tag that disagrees with
 `pyproject.toml`, or one that neither changelog has a section for.
 
+## 0.38.0 - 2026-11-30
+
+### Added
+
+- **MiniMax-H3 RefMod Stack** groups saved RefMods from **Browse RefMods**. Reorder cards, toggle look and sound independently, set strength and copies per channel, and save named presets.
+- **MiniMax-H3 Reference Adapter** accepts `H3_REF_MODS` from Fantastic H3 RefMod Stack. Ref2VA writers can mix stack components with regular references. **Reference Encode** receives their order, original latents and strengths.
+- The Stack caches the first decoded frame as a 96x96 JPEG. After one run with the H3 video VAE, the node and library can show the preview after a ComfyUI restart.
+
+### Fixed
+
+- Universal Rewriter restores widget values from workflows saved before the RefMod strip was added, including numeric inputs such as `duration`.
+- Qwen Rewriter shows how to enable a reference when Ref2VA has none. Bypass can pass through the original prompt with all references disabled.
+
 ## 0.37.0 - 2026-11-23
 
 ### Added

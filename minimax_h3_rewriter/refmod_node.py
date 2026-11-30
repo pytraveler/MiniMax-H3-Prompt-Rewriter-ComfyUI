@@ -16,7 +16,6 @@ Encode' decodes a look itself when it has to, and never needs to hear a voice.
 from __future__ import annotations
 
 import logging
-from fractions import Fraction
 
 from comfy_api.latest import io
 
@@ -68,30 +67,6 @@ VISUAL_TOOLTIP = (
 AUDIO_TOOLTIP = (
     "The entry's voice, for a square of its own. Empty when the entry has no voice."
 )
-
-VIEW_RATE = 2
-
-
-def view_of(mod: refmods.RefMod):
-    """The ordinary ComfyUI value a writer reads for this RefMod, or None.
-
-    A picture is an IMAGE and a voice the AUDIO it decodes to. A clip or a stack
-    is a VIDEO, so both writers number it ``<Video N>`` -- which is what the
-    generator calls it -- and read it as a clip, of the pictures the encoder is
-    shown, at the two a second they were taken at.
-    """
-    if mod.kind == refmods.AUDIO_KIND:
-        return mod.sound
-    if mod.pictures is None:
-        return None
-    if mod.kind == "image":
-        return mod.pictures[:1]
-    from comfy_api.latest import InputImpl, Types
-
-    return InputImpl.VideoFromComponents(
-        Types.VideoComponents(images=mod.pictures, audio=None, frame_rate=Fraction(VIEW_RATE))
-    )
-
 
 class MiniMaxH3RewriterRefMod(io.ComfyNode):
     @classmethod
@@ -157,13 +132,11 @@ class MiniMaxH3RewriterRefMod(io.ComfyNode):
             try:
                 if mod.kind in refmods.VISUAL_KINDS and vae is not None:
                     progress.text(f"decoding the look of '{refmod}'", force=True)
-                    refmods.decode_pictures(mod, vae)
                 elif mod.kind == refmods.AUDIO_KIND and audio_vae is not None:
                     progress.text(f"decoding the voice of '{refmod}'", force=True)
-                    refmods.decode_sound(mod, audio_vae)
+                refmods.prepare_view(mod, vae, audio_vae)
             except ValueError as error:
                 refuse(node_id, str(error))
-            mod.view = view_of(mod)
 
         lines = [refmods.summary(mod) for mod in loaded.values()]
         log.info("[minimax_h3_rewriter.refmod_node] %s: %s", refmod, "; ".join(lines))

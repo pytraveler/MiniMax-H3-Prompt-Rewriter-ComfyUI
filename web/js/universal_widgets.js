@@ -1,4 +1,5 @@
 import { app } from "../../scripts/app.js";
+import { STACK, stackAvailable, stackConnected, stackSlots } from "./refmod_stack.js";
 import { applyDurationCeiling } from "./duration_limit.js";
 import { previewFor, releasePreviews } from "./reference_previews.js";
 import { addSlotSwitches } from "./slot_switches.js";
@@ -120,7 +121,8 @@ const slots = (node) => slotsWithPrefix(node, PREFIX);
 function arranged(node) {
     const layout = readLayout(node);
     const connected = new Map();
-    for (const slot of slots(node)) {
+    const composite = widgetNamed(node, TASK)?.value === REF_TASK ? stackSlots(node, layout.off) : [];
+    for (const slot of [...slots(node), ...composite]) {
         if (slot.connected) connected.set(slot.name, slot);
     }
 
@@ -140,9 +142,9 @@ function arranged(node) {
         else if (slot.kind === "image") {
             role = roles.includes(layout.roles[name]) ? layout.roles[name] : roles[0];
         }
-        const on = !layout.off.includes(name);
+        const on = !layout.off.includes(name) && slot.stackEnabled !== false;
         const sound = on && slot.kind === "video" && !slot.refmod && layout.sound.includes(name);
-        return { name, kind: slot.kind, role, on, sound, refmod: slot.refmod };
+        return { ...slot, role, on, sound };
     });
     return numberEntries(entries, widgetNamed(node, TASK)?.value === REF_TASK);
 }
@@ -152,13 +154,13 @@ function anyEnabled(node) {
 }
 
 function pictureCount(node) {
-    return arranged(node).filter((entry) => entry.on && entry.role === IMAGE_ROLES[0]).length;
+    return arranged(node).filter((entry) => !entry.stack && entry.on && entry.role === IMAGE_ROLES[0]).length;
 }
 
 function whyShut(node, task) {
     if (task === TEXT_TASK) return "";
     if (task === REF_TASK) {
-        return anyEnabled(node)
+        return anyEnabled(node) || stackAvailable(node, readLayout(node).off)
             ? ""
             : "Ref2VA is written from at least one reference, and the strip is empty. " +
               "Connect an image, a clip or a sound and switch its square on.";
@@ -240,13 +242,20 @@ function beginGesture(node, chip, role, entry, event) {
         placeDragged(strip, chip, moved.clientX, moved.clientY);
     };
 
-    const finish = () => {
-        window.removeEventListener("pointermove", move);
-        window.removeEventListener("pointerup", finish);
-        window.removeEventListener("pointercancel", finish);
+    const release = () => {
+        window.removeEventListener("pointermove", move, true);
+        window.removeEventListener("pointerup", finish, true);
+        window.removeEventListener("pointercancel", finish, true);
         chip.classList.remove("mmx-dragging");
-        if (node[STATE]) node[STATE].dragging = false;
+        if (node[STATE]) {
+            node[STATE].dragging = false;
+            delete node[STATE].releaseGesture;
+        }
+    };
 
+    const finish = (finished) => {
+        release();
+        if (!node.graph || finished.type === "pointercancel") return;
         if (dragging) commitOrder(node, strip);
         else if (onLabel && entry.kind === "image") {
             cycleRole(node, entry.name, entry.refmod ? REFMOD_ROLES : IMAGE_ROLES);
@@ -255,9 +264,10 @@ function beginGesture(node, chip, role, entry, event) {
         } else toggleSlot(node, entry.name);
     };
 
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", finish);
-    window.addEventListener("pointercancel", finish);
+    node[STATE].releaseGesture = release;
+    window.addEventListener("pointermove", move, true);
+    window.addEventListener("pointerup", finish, true);
+    window.addEventListener("pointercancel", finish, true);
 }
 
 function buildChip(node, entry) {
@@ -306,7 +316,7 @@ function renderStrip(node) {
     if (!entries.length) {
         const note = document.createElement("span");
         note.className = "mmx-note";
-        note.textContent = "no references connected";
+        note.textContent = stackConnected(node) ? "Run Ref2VA to load the RefMod Stack chips." : "no references connected";
         strip.appendChild(note);
         if (hint) hint.textContent = "";
         return;
@@ -383,9 +393,16 @@ function build(node) {
 
 function addControls(nodeType) {
     repaintOn(nodeType, build);
+    const removed = nodeType.prototype.onRemoved;
+    nodeType.prototype.onRemoved = function () {
+        const state = this[STATE];
+        state?.releaseGesture?.();
+        releasePreviews(state?.strip);
+        return removed?.apply(this, arguments);
+    };
 
     addSlotSwitches(nodeType, {
-        prefixes: [PREFIX],
+        prefixes: [PREFIX, STACK],
         enabled: isSlotEnabled,
         toggle: (node, name) => toggleSlot(node, name),
     });

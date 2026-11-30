@@ -18,6 +18,7 @@ import pathlib
 import struct
 import sys
 import types
+from base64 import b64encode
 
 import pytest
 
@@ -276,6 +277,73 @@ def test_a_picture_saved_beside_a_pair_is_its_preview(tmp_path):
     assert refmods.preview_bytes(item) == (b"png", "image/png")
 
 
+@pytest.fixture
+def decoded_preview_cache(tmp_path, monkeypatch):
+    user = tmp_path / "user"
+    user.mkdir()
+    monkeypatch.setitem(sys.modules, "folder_paths", types.SimpleNamespace(get_user_directory=lambda: str(user)))
+    monkeypatch.setattr(refmods, "_DECODED_PREVIEWS", {})
+    return user / "minimax_h3_rewriter" / "cache" / "refmod_previews"
+
+
+@pytest.mark.parametrize("change", ["refmod", "metadata"])
+def test_decoded_stack_poster_survives_restart_until_the_source_changes(tmp_path, decoded_preview_cache, change):
+    path = visual_file(tmp_path / "hero.safetensors")
+    [item] = refmods.scan([str(tmp_path)])
+    version = refmods.preview_stamp(item.visual)
+    picture = jpeg(size=(96, 96))
+    thumbnail = "data:image/jpeg;base64," + b64encode(picture).decode("ascii")
+
+    assert refmods.entry_record(item)["preview"] is False
+    refmods.remember_decoded_preview(version, thumbnail)
+    [saved] = decoded_preview_cache.glob("*.jpg")
+    assert saved.read_bytes() == picture
+
+    refmods._DECODED_PREVIEWS.clear()
+    assert refmods.entry_record(item)["preview"] is True
+    assert refmods.preview_bytes(item) == (picture, "image/jpeg")
+
+    if change == "refmod":
+        visual_file(path, t=5)
+    else:
+        path.with_suffix(".json").write_text("{}", encoding="utf-8")
+    refmods.remember_decoded_preview(version, thumbnail)
+    [replaced] = refmods.scan([str(tmp_path)])
+    assert refmods.entry_record(replaced)["preview"] is False
+    assert refmods.preview_bytes(replaced) is None
+
+
+def test_decoded_preview_cache_evicts_its_oldest_thumbnail(tmp_path, decoded_preview_cache, monkeypatch):
+    monkeypatch.setattr(refmods, "_PREVIEW_DISK_LIMIT", 1)
+    decoded_preview_cache.mkdir(parents=True)
+    unrelated = decoded_preview_cache / "poster.jpg"
+    unrelated.write_bytes(jpeg())
+    visual_file(tmp_path / "first.safetensors")
+    visual_file(tmp_path / "second.safetensors")
+    first, second = refmods.scan([str(tmp_path)])
+    picture = jpeg(size=(96, 96))
+    thumbnail = "data:image/jpeg;base64," + b64encode(picture).decode("ascii")
+    for item in (first, second):
+        refmods.remember_decoded_preview(refmods.preview_stamp(item.visual), thumbnail)
+
+    refmods._DECODED_PREVIEWS.clear()
+    assert refmods.preview_bytes(first) is None
+    assert refmods.preview_bytes(second) == (picture, "image/jpeg")
+    assert unrelated.is_file()
+
+
+def test_decoded_preview_is_kept_in_memory_if_cache_cannot_be_written(tmp_path, decoded_preview_cache):
+    decoded_preview_cache.parent.mkdir(parents=True)
+    decoded_preview_cache.touch()
+    visual_file(tmp_path / "hero.safetensors")
+    [item] = refmods.scan([str(tmp_path)])
+    picture = jpeg(size=(96, 96))
+    thumbnail = "data:image/jpeg;base64," + b64encode(picture).decode("ascii")
+
+    refmods.remember_decoded_preview(refmods.preview_stamp(item.visual), thumbnail)
+    assert refmods.preview_bytes(item) == (picture, "image/jpeg")
+
+
 def test_a_voice_alone_has_no_picture(tmp_path):
     audio_file(tmp_path / "hum.safetensors")
     [item] = refmods.scan([str(tmp_path)])
@@ -503,3 +571,78 @@ def test_the_encoder_is_given_what_the_tokenizer_reads(torch):
     assert clip["type"] == "video" and clip["timestamps"] == [0.0, 0.5]
     assert tuple(clip["data"].shape) == (2, 16, 16, 3)
     assert refmods.encoder_item(full(torch, "audio", "audio")) == {"type": "audio"}
+
+
+def test_fantastic_stack_keeps_copies_and_original_latents(torch):
+    from minimax_h3_rewriter import refmod_stack
+
+    video = types.SimpleNamespace(name="Look", kind="video", latent=torch.ones(1, 24, 2, 4, 4))
+    audio = types.SimpleNamespace(name="Voice", kind="audio", latent=torch.ones(1, 32, 2, 5),
+                                  voice_description="A quiet voice", retained_attributes="Same speaker")
+    stack, warnings = refmod_stack.from_external([
+        [(video, 1), (video, 1), (video, 0.7), (audio, 0.0)],
+        [(audio, 0.5)],
+    ])
+    assert not warnings
+    assert [entry.mod.kind for entry in stack.entries] == ["video", "video", "video", "audio"]
+    assert [entry.mod.strength for entry in stack.entries] == [1, 1, 0.7, 0.5]
+    assert [entry.copy for entry in stack.entries] == [1, 2, 3, 1]
+    assert all(entry.mod.latent is video.latent for entry in stack.entries[:3])
+    assert stack.entries[-1].mod.latent is audio.latent
+    assert stack.entries[-1].mod.voice == "A quiet voice"
+    assert stack.entries[-1].mod.retained_attributes == "Same speaker"
+
+    reordered, _ = refmod_stack.from_external([[(audio, 0.5), (video, 1), (video, 1), (video, 0.7)]])
+    assert [entry.slot for entry in reordered.entries] == [stack.entries[-1].slot] + [
+        entry.slot for entry in stack.entries[:3]
+    ]
+
+
+@pytest.mark.parametrize("strength", [-0.1, 1.1, float("nan"), float("inf"), "0.5", True])
+def test_fantastic_stack_rejects_invalid_strength(torch, strength):
+    from minimax_h3_rewriter import refmod_stack
+
+    with pytest.raises(ValueError, match="entry 1: strength"):
+        refmod_stack.from_external([[(full(torch), strength)]])
+
+
+def test_fantastic_stack_rejects_invalid_pair_and_latent(torch):
+    from minimax_h3_rewriter import refmod_stack
+
+    with pytest.raises(ValueError, match="expected a.*pair"):
+        refmod_stack.from_external([[("broken",)]])
+    wrong = types.SimpleNamespace(name="Bad", kind="audio", latent=torch.ones(2, 32, 2, 40))
+    with pytest.raises(ValueError, match="Expected an H3"):
+        refmod_stack.from_external([[(wrong, 1.0)]])
+    assert refmod_stack.from_external([[], None])[0].entries == ()
+
+
+def test_stack_order_and_instruction_follow_stable_id_across_copies(torch):
+    from minimax_h3_rewriter import refmod_stack
+    from minimax_h3_rewriter.api_multimedia import arrange_references
+
+    voice = full(torch, "audio", "audio", voice="Calm voice")
+    first = refmod_stack.component("voice", 1, voice, 0.5)
+    second = refmod_stack.component("voice", 2, voice, 0.75)
+    regular = types.SimpleNamespace(shape=(1, 16, 16, 3))
+    stack = refmod_stack.Stack((first, second))
+    layout = json.dumps({"order": [second.slot, "ref_0", first.slot], "off": [first.slot]})
+    supplied = refmod_stack.expand({"ref_0": regular}, stack, layout, True)
+    ordered = arrange_references(supplied, layout, json.dumps({second.slot: "Read calmly"}))
+    assert [asset.spec.slot for asset in ordered] == [second.slot, "ref_0"]
+    assert ordered[0].spec.instruction.startswith("Read calmly")
+    assert ordered[0].handed is second.mod
+    assert ordered[1].handed is regular
+    assert refmod_stack.expand({"ref_0": regular}, stack, {"off": ["refmod_stack"]}, True) == {"ref_0": regular}
+    assert refmod_stack.lazy_inputs({}, True, "{}") == []
+    assert refmod_stack.lazy_inputs({"refmod_stack": None}, True, "{}") == ["refmod_stack"]
+    assert refmod_stack.lazy_inputs({"refmod_stack": None}, True, '{"off":["refmod_stack"]}') == []
+
+
+def test_stack_rejects_picture_and_subject_overflow_before_encode(torch):
+    from minimax_h3_rewriter import refmod_stack
+
+    picture = full(torch, "image", "image", frames=1)
+    slot = refmod_stack.component("picture", 1, picture, 1.0).slot
+    with pytest.raises(ValueError, match="Picture: 10/9"):
+        refmod_stack.check_limits([(f"ref_{n}", "Picture") for n in range(9)] + [(slot, "Subject")])

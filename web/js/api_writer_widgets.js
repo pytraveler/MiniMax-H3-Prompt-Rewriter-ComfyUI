@@ -1,4 +1,5 @@
 import { app } from "../../scripts/app.js";
+import { STACK, stackAvailable, stackConnected, stackSlots } from "./refmod_stack.js";
 import { api } from "../../scripts/api.js";
 import { addDurationLimit, applyDurationCeiling } from "./duration_limit.js";
 import { addApiWidgetMigration, moveApiControls } from "./api_writer_migration.js";
@@ -39,7 +40,10 @@ function layoutOf(node) {
 
 function entriesOf(node) {
     const layout = layoutOf(node);
-    const connected = new Map(slots(node, "ref_").filter((one) => one.connected).map((one) => [one.name, one]));
+    const isRefTask = widgetNamed(node, "task")?.value === "Ref2VA";
+    const composite = isRefTask ? stackSlots(node, layout.off) : [];
+    const connected = new Map([...slots(node, "ref_"), ...composite]
+        .filter((one) => one.connected).map((one) => [one.name, one]));
     const order = [...new Set(layout.order.filter((name) => connected.has(name)))];
     order.push(...[...connected.keys()].filter((name) => !order.includes(name)).sort((a, b) => slotNumber(a) - slotNumber(b)));
     return numberEntries(order.map((name) => {
@@ -55,9 +59,9 @@ function entriesOf(node) {
         const choices = slot.refmod ? ROLES.slice(0, 2) : ROLES;
         const role = slot.kind === "audio" ? "Audio" : slot.kind === "video" ? "Video"
             : choices.includes(layout.roles[name]) ? layout.roles[name] : "Picture";
-        return { name, kind: slot.kind, refmod: slot.refmod, on: !layout.off.includes(name), role,
+        return { ...slot, on: !layout.off.includes(name) && slot.stackEnabled !== false, role,
             sound: slot.kind === "video" && !slot.refmod && layout.sound.includes(name) };
-    }), widgetNamed(node, "task")?.value === "Ref2VA");
+    }), isRefTask);
 }
 
 function descriptionsOf(node) {
@@ -230,11 +234,13 @@ function render(node) {
         chip.addEventListener("pointerdown", (event) => startGesture(node, chip, role, entry, event));
         state.strip.appendChild(chip);
     }
-    if (!entries.length) state.strip.textContent = "Connect images, video, audio or RefMods to ref_0 and the next free slot.";
+    if (!entries.length) state.strip.textContent = stackConnected(node) ? "Run Ref2VA to load the RefMod Stack chips."
+        : "Connect images, video, audio or RefMods to ref_0 and the next free slot.";
     renderSegments(state.tasks, widgetValues(node, "task").map((name) => {
-        const pictures = entries.filter((entry) => entry.on && entry.role === "Picture").length;
+        const pictures = entries.filter((entry) => !entry.stack && entry.on && entry.role === "Picture").length;
         const wanted = { I2VA: 1, FL2VA: 2, L2VA: 1 }[name];
-        const why = name === "Ref2VA" && !entries.some((entry) => entry.on) ? "Connect and enable at least one reference."
+        const why = name === "Ref2VA" && !entries.some((entry) => entry.on) && !stackAvailable(node, layoutOf(node).off)
+            ? "Connect and enable at least one reference."
             : wanted !== undefined && pictures !== wanted ? `${name} needs ${wanted} enabled Picture reference(s); the strip has ${pictures}.` : "";
         return { label: name, on: widgetNamed(node, "task")?.value === name, shut: !!why,
             title: why || name, pick: () => setWidgetValue(node, "task", name) };
@@ -367,7 +373,7 @@ app.registerExtension({
         addDurationLimit(nodeType, nodeData);
         repaintOn(nodeType, build);
         addSlotSwitches(nodeType, {
-            prefixes: ["ref_"],
+            prefixes: ["ref_", STACK],
             enabled: (node, name) => !layoutOf(node).off.includes(name),
             toggle: toggleReference,
         });

@@ -699,8 +699,9 @@ def register() -> None:
 
         return await answered(fetch)
 
-    def _refmods() -> dict:
-        return {"ok": True, "items": [refmods.entry_record(item) for item in refmods.listing()]}
+    def _refmods(all_members=False) -> dict:
+        items = refmods.stack_listing() if all_members else refmods.listing()
+        return {"ok": True, "items": [refmods.entry_record(item) for item in items]}
 
     @routes.get(f"{PREFIX}/refmods")
     async def refmod_list(request):
@@ -710,7 +711,7 @@ def register() -> None:
         a clip or a voice, and its number, from the moment it is connected --
         and the wire says only that it is a RefMod.
         """
-        return await answered(_refmods)
+        return await answered(_refmods, request.query.get("members") == "1")
 
     @routes.get(f"{PREFIX}/refmods/preview")
     async def refmod_preview(request):
@@ -721,7 +722,11 @@ def register() -> None:
         """
 
         def picture():
-            item = refmods.find(request.query.get("name") or "")
+            name = request.query.get("name") or ""
+            if request.query.get("members") == "1":
+                item = next((item for item in refmods.stack_listing() if item.name == name), None)
+            else:
+                item = refmods.find(name)
             return refmods.preview_bytes(item) if item else None
 
         try:
@@ -734,6 +739,31 @@ def register() -> None:
         return web.Response(
             body=found[0], content_type=found[1], headers={"Cache-Control": "no-cache"}
         )
+
+    @routes.get(f"{PREFIX}/refmods/stack-presets")
+    @routes.post(f"{PREFIX}/refmods/stack-presets")
+    async def refmod_stack_presets(request):
+        from pathlib import Path
+
+        from .refmod_stack_node import presets
+
+        try:
+            body = await request.json() if request.method == "POST" else {}
+            if not isinstance(body, dict):
+                raise ValueError("Invalid RefMod Stack preset request.")
+            path = PromptServer.instance.user_manager.get_request_user_filepath(
+                request, "minimax_h3_rewriter/refmod_stack_presets.json",
+            )
+            if not path:
+                raise ValueError("The RefMod Stack preset library is unavailable.")
+            outcome = await off_loop(
+                presets, Path(path), body.get("action", "list"), body.get("name", ""), body.get("state", ""),
+            )
+        except (ValueError, KeyError) as error:
+            return refused(error)
+        except OSError:
+            return refused("Could not read or save RefMod Stack presets.", status=500)
+        return web.json_response(outcome, headers={"Cache-Control": "no-store"})
 
 
 try:

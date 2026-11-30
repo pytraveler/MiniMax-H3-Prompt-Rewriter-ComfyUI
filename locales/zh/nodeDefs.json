@@ -1,0 +1,22 @@
+{
+  "MiniMaxH3RewriterRefModStack": {
+    "display_name": "MiniMax-H3 RefMod Stack",
+    "description": "选择多个已保存的 RefMod 用于 Ref2VA。分别设置外观和声音，然后把集合连接到编写器，再将其 references 输出连接到 MiniMax-H3 Reference Encode。",
+    "inputs": {
+      "refmod_stack": { "tooltip": "连接另一个集合，其组件排在最前面。" },
+      "vae": { "tooltip": "为没有保存画面的视觉 RefMod 连接 H3 视频 VAE。" },
+      "audio_vae": { "tooltip": "连接 H3 音频 VAE，让编写器读取声音。" }
+    },
+    "outputs": {
+      "0": { "tooltip": "带有原始 latent 和强度的有序参考素材集合。" },
+      "1": { "tooltip": "组件、副本、token 数和 VAE 连接提示。" }
+    }
+  },
+  "MiniMaxH3ReferenceAdapter": {
+    "inputs": {
+      "mods": { "tooltip": "连接 Fantastic H3 RefMod Stack 的 mods 输出，保留顺序、latent 和强度。" },
+      "vae": { "tooltip": "为没有保存画面的视觉 RefMod 连接 H3 视频 VAE。" },
+      "audio_vae": { "tooltip": "连接 H3 音频 VAE，让编写器读取声音。" }
+    }
+  }
+}

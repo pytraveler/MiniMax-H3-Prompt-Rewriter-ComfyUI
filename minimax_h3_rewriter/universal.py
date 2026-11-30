@@ -50,6 +50,7 @@ from . import (
     snapshot,
     system_prompts,
 )
+from . import refmod_stack as stacks
 from .constants import (
     RESOLUTIONS,
     duration_options,
@@ -244,11 +245,6 @@ def layout_of(raw: str) -> tuple[list[str], set[str], dict[str, str]]:
     )
 
 
-def _slot_number(name: str) -> int:
-    tail = name.rsplit("_", 1)[-1]
-    return int(tail) if tail.isdigit() else 0
-
-
 def arrange(supplied: dict | None, raw_layout: str) -> tuple[list[Asset], int]:
     """Every connected reference in strip order, plus how many are switched off.
 
@@ -261,9 +257,7 @@ def arrange(supplied: dict | None, raw_layout: str) -> tuple[list[Asset], int]:
     order, off, roles = layout_of(raw_layout)
     heard = sounding(raw_layout)
 
-    named = [name for name in order if name in connected]
-    known = set(named)
-    named += sorted((name for name in connected if name not in known), key=_slot_number)
+    named = stacks.ordered_slots(connected, order)
 
     assets: list[Asset] = []
     skipped = 0
@@ -676,6 +670,7 @@ class MiniMaxH3UniversalWriter(io.ComfyNode):
                     optional=True,
                     tooltip=library.PICK_TOOLTIP,
                 ),
+                stacks.input_socket(),
             ],
             outputs=[
                 io.String.Output(display_name="rewritten_prompt"),
@@ -710,6 +705,10 @@ class MiniMaxH3UniversalWriter(io.ComfyNode):
         )
 
     @classmethod
+    def check_lazy_status(cls, task, reference_layout="{}", **inputs):
+        return stacks.lazy_inputs(inputs, task == REF_TASK, reference_layout)
+
+    @classmethod
     def execute(
         cls,
         task,
@@ -735,13 +734,17 @@ class MiniMaxH3UniversalWriter(io.ComfyNode):
         aspect_ratio=None,
         repeat_last=False,
         library_pick="",
+        refmod_stack=None,
     ) -> io.NodeOutput:
         given = dict(locals())
         progress = NodeProgress(cls.hidden.unique_id)
         block = (previous or "").strip()
         empty = ("",) * len(ALL_FIELDS)
 
-        assets, skipped = arrange(references, reference_layout)
+        supplied = stacks.expand(references, refmod_stack, reference_layout, task == REF_TASK)
+        assets, skipped = arrange(supplied, reference_layout)
+        stacks.check_limits(((asset.slot, asset.role) for asset in assets), cls.hidden.unique_id)
+        given["refmod_stack"] = stacks.id_signature(supplied)
         previews.announce(
             cls.hidden.unique_id,
             ((name, refmods.seen(value)) for name, value in (references or {}).items()),

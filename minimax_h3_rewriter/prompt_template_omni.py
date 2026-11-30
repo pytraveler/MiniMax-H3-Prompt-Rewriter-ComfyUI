@@ -357,6 +357,7 @@ def build_messages(
     resolution: str = "16:9",
     duration: float = 10.0,
     kinds: tuple[str, ...] = (),
+    instructions: tuple[str, ...] = (),
 ) -> list[dict]:
     """The system and user messages this adapter expects.
 
@@ -376,6 +377,8 @@ def build_messages(
     for index, (kind, label) in enumerate(zip(kinds, labels_for(kinds)), start=1):
         content.append({"type": "text", "text": heading_for(task, label, index, written)})
         content.append({"type": kind})
+        if index <= len(instructions) and instructions[index - 1]:
+            content.append({"type": "text", "text": f"\nInstruction for {label}: {instructions[index - 1]}\n"})
 
     content.append({
         "type": "text",

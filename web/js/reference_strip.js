@@ -75,7 +75,8 @@ const STYLE = `
     pointer-events: none; }
 .mmx-chip-slot { flex: 0 0 ${CHIP_SLOT_H}px; font-size: 9px;
     line-height: ${CHIP_SLOT_H}px; text-align: center; letter-spacing: 0.02em;
-    color: rgba(255, 255, 255, 0.75); background: rgba(0, 0, 0, 0.22); }
+    color: rgba(255, 255, 255, 0.75); background: rgba(0, 0, 0, 0.22);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mmx-chip.mmx-plain { height: ${CHIP_H_PLAIN}px; }
 .mmx-chip.mmx-off { opacity: 0.35; }
 .mmx-chip.mmx-dragging { cursor: grabbing; transform: scale(1.1);
@@ -333,7 +334,11 @@ export function chipElement(entry, plain = false, preview = null) {
 
     const slot = document.createElement("span");
     slot.className = "mmx-chip-slot";
-    slot.textContent = entry.name;
+    slot.textContent = entry.displayName ?? entry.name;
+    if (entry.detail) {
+        slot.title = entry.detail;
+        media.title = entry.detail;
+    }
     chip.appendChild(slot);
 
     return { chip, role, about };
@@ -382,6 +387,7 @@ function linkRefmod(node, link) {
 }
 
 export function slotNumber(name) {
+    if (name.startsWith("mod_")) return Number.MAX_SAFE_INTEGER;
     const tail = name.slice(name.lastIndexOf("_") + 1);
     return /^\d+$/.test(tail) ? Number(tail) : 0;
 }

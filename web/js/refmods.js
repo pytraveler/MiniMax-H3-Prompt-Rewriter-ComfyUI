@@ -23,9 +23,9 @@ function linkIn(graph, id) {
     return links?.get ? links.get(id) : links?.[id];
 }
 
-function refreshAll() {
+export function refreshAll(sourceGraph) {
     const seen = new Set();
-    for (const graph of [app.graph, app.canvas?.graph]) {
+    for (const graph of [app.graph, app.canvas?.graph, sourceGraph]) {
         if (!graph || seen.has(graph)) continue;
         seen.add(graph);
         for (const node of graph.nodes ?? []) refresh(node);
@@ -52,7 +52,7 @@ function load() {
     return loading;
 }
 
-function origin(node, link) {
+export function origin(node, link) {
     const graph = node.graph;
     let info = linkIn(graph, link);
     for (let hop = 0; info && hop < REROUTE_HOPS; hop++) {
@@ -65,7 +65,7 @@ function origin(node, link) {
     return null;
 }
 
-function watch(widget) {
+export function watch(widget) {
     if (!widget || widget[HOOKED]) return;
     widget[HOOKED] = true;
     const callback = widget.callback;

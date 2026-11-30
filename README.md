@@ -108,6 +108,7 @@ If your card has 8 GB, skip to [the writer nodes](#minimax-h3-prompt-writer-t2va
   - [MiniMax-H3 Reference Adapter](#minimax-h3-reference-adapter)
   - [MiniMax-H3 Reference Slots](#minimax-h3-reference-slots)
   - [MiniMax-H3 RefMod](#minimax-h3-refmod)
+  - [MiniMax-H3 RefMod Stack](#minimax-h3-refmod-stack)
   - [MiniMax-H3 Reference Encode](#minimax-h3-reference-encode)
   - [MiniMax-H3 Prompt Presets](#minimax-h3-prompt-presets)
   - [The duration widget](#the-duration-widget)
@@ -2248,6 +2249,44 @@ and some of the shared ones are heavy: a ten-photo stack at 1024x1824 is 18,240
 tokens riding through every sampling step, as many as eighteen reference
 pictures at 1344x768 or a two-and-a-half-second reference clip. Lowering
 `strength` changes how closely it is followed, not what it costs.
+
+### MiniMax-H3 RefMod Stack
+
+Open **Browse RefMods** to select several saved references from `models/refmods`.
+Use the card controls to enable each look and sound, set its strength from 0 to
+1, and choose how many copies to include. Drag cards to reorder them. The node
+shows the number of selected entries, active channels, extra copies and H3
+tokens. Named presets save the selection and settings in your ComfyUI user
+directory. Workflows keep the same settings and library names.
+
+```text
+MiniMax-H3 RefMod Stack.refmod_stack -> Universal Writer.refmod_stack
+Universal Writer.references         -> MiniMax-H3 Reference Encode.references
+Universal Writer.rewritten_prompt   -> MiniMax-H3 Reference Encode.prompt
+```
+
+For an existing Fantastic graph, connect **Fantastic H3 RefMod Stack** `mods`
+to **MiniMax-H3 Reference Adapter** `mods`, then use the adapter's
+`refmod_stack` output in the same chain. A Fantastic weight of 2.7 keeps its
+three components at 1, 1 and 0.7.
+
+Use Ref2VA in Universal Writer, API Universal Writer, Qwen Rewriter or the
+Omni tab of Universal Rewriter. Prompt Rewriter Omni calls the same task
+Ref2AV. To populate the chips before writing, run once with `bypass` enabled.
+The input checkbox switches the whole stack. Use the individual chips to
+reorder it alongside ordinary references, toggle components, or edit
+instructions. Enable at most nine pictures, three clips and three standalone
+sounds in the combined set. API Universal Writer and Qwen Rewriter also cap
+the set at twelve and apply their model limits.
+
+Connect the H3 video VAE to `vae` for a look without saved frames and the H3
+audio VAE to `audio_vae` for a writer that reads sound. Qwen Rewriter reads
+sound descriptions from **+ instr** or the saved RefMod. Reference Encode
+uses the RefMod latents and strengths for conditioning.
+
+After the first run with the video VAE, the node and library reuse the first
+decoded frame even after a ComfyUI restart. The cache holds up to 512 JPEGs
+at 96x96 in `<ComfyUI user directory>/minimax_h3_rewriter/cache/refmod_previews`.
 
 ### MiniMax-H3 Reference Encode
 

@@ -26,7 +26,7 @@ REQUIRED = {
     "README.md", "README_RU.md", "README_ZH.md", "CHANGELOG.md", "CHANGELOG_RU.md",
     "minimax_h3_rewriter/models.json", "minimax_h3_rewriter/api_profiles.example.json",
     "docs/api_writer.md", "docs/api_writer_RU.md", "docs/api_writer_contract.md", "docs/api_writer_security.md",
-    "locales/ru/nodeDefs.json", "locales/ru/main.json",
+    "locales/ru/nodeDefs.json", "locales/ru/main.json", "locales/zh/nodeDefs.json",
     "example_workflows/11 - Write through an API.json",
     "example_workflows/11 - Write through an API.jpg",
     "docs/qwen_rewriter.md", "docs/qwen_rewriter_RU.md", "docs/qwen_rewriter_ZH.md",
@@ -35,9 +35,10 @@ REQUIRED = {
     "example_workflows/12 - Write with the full Qwen model.json",
     "example_workflows/12 - Write with the full Qwen model.jpg",
 } | SCREENSHOTS
-PRIVATE_DIRS = {".git", ".venv", "__pycache__", ".pytest_cache", ".codex", ".agents", "_user"}
+PRIVATE_DIRS = {".git", ".venv", "__pycache__", ".pytest_cache", ".codex", ".agents", "_user", "refmod_previews"}
 PRIVATE_NAMES = {"api_profiles.json", "api_secrets.enc", "auth.json", "credentials.json",
-                 "comfyui-path.txt", ".mcp.json", "api_universal_writer_plan.md"}
+                 "comfyui-path.txt", ".mcp.json", "api_universal_writer_plan.md",
+                 "refmod_stack_presets.json", "refmod_stack_roadmap.md"}
 PRIVATE_SUFFIXES = {".pyc", ".pyo", ".exe", ".dll", ".pyd", ".so", ".gguf", ".safetensors",
                     ".pem", ".key", ".log", ".har", ".db", ".sqlite", ".sqlite3", ".bak"}
 MAX_MEMBER = 32 * 1024 * 1024

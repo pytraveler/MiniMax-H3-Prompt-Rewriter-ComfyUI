@@ -1,4 +1,8 @@
 import { app } from "../../scripts/app.js";
+import { STACK, stackAvailable, stackConnected, stackSlots, toggleStack } from "./refmod_stack.js";
+import { previewFor, releasePreviews } from "./reference_previews.js";
+import { chipElement, installStripStyle, instructionBand, numberEntries, readInstructions,
+    stripHeight, writeInstruction } from "./reference_strip.js";
 import { addSlotSwitches, hideWidget } from "./slot_switches.js";
 import {
     installBaseStyle,
@@ -21,12 +25,16 @@ const LORA = "lora";
 const TASK = "task";
 const RESOLUTION = "resolution";
 const SWITCHES = "frame_switches";
+const LAYOUT = "reference_layout";
+const INSTRUCTIONS = "reference_instructions";
+const STRIP_FIRST = "minimax_h3_refmod_strip_first";
 const SOUND = "sound";
 const SOUND_ROWS = ["reference_video"];
 
 const LORA_27B = "27B LoRA";
 const LORA_8B = "8B LoRA";
 const LORA_OMNI = "Omni LoRA";
+const LORAS = [LORA_27B, LORA_8B, LORA_OMNI];
 
 const TEXT_TASK = "T2VA";
 
@@ -64,6 +72,13 @@ const FRAME_FOR_TASK = {
     FL2VA: ["first_frame", "last_frame"],
     L2VA: ["last_frame"],
 };
+
+const LEGACY_WIDGET_ORDER = [
+    LORA, TASK, RESOLUTION, "duration", "prompt", "model_27b", "model_8b",
+    "quantization_27b", "quantization_8b", "greedy", "seed", "control_after_generate",
+    "keep_model_loaded", SWITCHES, "bypass", "model_omni", "quantization_omni",
+    "aspect_ratio", "repeat_last", "library_pick",
+];
 
 const REFERENCE_SLOTS = ["first_frame", "last_frame", "reference_video", "reference_audio"];
 
@@ -169,7 +184,7 @@ function whyShut(node, name, tab) {
                 "Switch to the Omni tab."
             );
         }
-        return REFERENCE_SLOTS.some((slot) => frameReady(node, slot))
+        return REFERENCE_SLOTS.some((slot) => frameReady(node, slot)) || stackAvailable(node, stackLayout(node).off)
             ? ""
             : "Ref2VA is written from at least one reference, and nothing is connected. Plug " +
               "in a frame, a clip or a sound and switch its row on.";
@@ -229,10 +244,83 @@ function applyTab(node) {
 }
 
 
+function stackLayout(node) {
+    try {
+        const state = JSON.parse(widgetNamed(node, LAYOUT)?.value || "{}");
+        return {
+            order: Array.isArray(state?.order) ? state.order : [],
+            off: Array.isArray(state?.off) ? state.off : [],
+        };
+    } catch { return { order: [], off: [] }; }
+}
+
+function renderStackStrip(node) {
+    const state = node[STATE];
+    const strip = state.strip;
+    const visible = currentTab(node) === LORA_OMNI && widgetNamed(node, TASK)?.value === REF_TASK && stackConnected(node);
+    strip.hidden = !visible;
+    state.stripVisible = visible;
+    releasePreviews(strip);
+    strip.replaceChildren();
+    state.count = 0;
+    if (!visible) return;
+
+    const layout = stackLayout(node);
+    const modSlots = stackSlots(node, layout.off);
+    const regular = REFERENCE_SLOTS.filter((name) => node.inputs?.some((slot) => slot.name === name && slot.link != null))
+        .map((name) => ({ name, kind: name === "reference_video" ? "video" : name === "reference_audio" ? "audio" : "image",
+            sound: isSoundOn(node, name), stackEnabled: isSlotEnabled(node, name) }));
+    const byName = new Map([...regular, ...modSlots].map((one) => [one.name, one]));
+    const order = [...new Set([...layout.order.filter((name) => byName.has(name)), ...byName.keys()])];
+    const roles = { image: "Picture", video: "Video", audio: "Audio" };
+    const entries = numberEntries(order.map((name) => {
+        const entry = byName.get(name);
+        return { ...entry, role: roles[entry.kind], on: entry.stackEnabled && !layout.off.includes(name) };
+    }), true);
+    state.count = entries.length;
+    if (!entries.length) strip.textContent = "Run Ref2VA to load the RefMod Stack chips.";
+    for (const entry of entries) {
+        const { chip } = chipElement(entry, false, previewFor(node, entry.name, entry.kind));
+        const band = instructionBand(entry.name, entry.role, {
+            read: (slot) => readInstructions(node, INSTRUCTIONS)[slot],
+            write: (slot, text, add) => writeInstruction(node, INSTRUCTIONS, slot, text, add),
+        });
+        chip.append(band);
+        chip.title = entry.detail || entry.name;
+        chip.draggable = true;
+        chip.ondragstart = (event) => {
+            state.dragged = entry.name;
+            event.dataTransfer.setData("text/plain", entry.name);
+            event.stopPropagation();
+        };
+        chip.ondragend = () => { state.dragged = null; };
+        chip.ondragover = (event) => { if (state.dragged) event.preventDefault(); };
+        chip.ondrop = (event) => {
+            if (!state.dragged || !order.includes(state.dragged)) return;
+            event.preventDefault();
+            event.stopPropagation();
+            order.splice(order.indexOf(state.dragged), 1);
+            order.splice(entries.indexOf(entry), 0, state.dragged);
+            state.dragged = null;
+            setWidgetValue(node, LAYOUT, JSON.stringify({ ...layout, order }));
+        };
+        chip.onclick = (event) => {
+            if (band.contains(event.target)) return;
+            event.stopPropagation();
+            if (!entry.stack) return toggleSlot(node, entry.name);
+            const off = layout.off.includes(entry.name) ? layout.off.filter((slot) => slot !== entry.name)
+                : [...layout.off, entry.name];
+            setWidgetValue(node, LAYOUT, JSON.stringify({ ...layout, off }));
+        };
+        strip.appendChild(chip);
+    }
+}
+
 function redraw(node) {
     if (!node[STATE]) return;
     hideWidget(widgetNamed(node, SWITCHES));
     applyTab(node);
+    renderStackStrip(node);
     renderTabs(node);
     renderTasks(node);
     renderRatios(node, node[STATE].ratios, RESOLUTION);
@@ -241,15 +329,25 @@ function redraw(node) {
 
 function build(node) {
     installBaseStyle();
+    installStripStyle();
 
     const tabs = document.createElement("div");
     const tasks = document.createElement("div");
     const ratios = document.createElement("div");
     ratios.className = "mmx-ratios";
+    const strip = document.createElement("div");
+    strip.className = "mmx-strip";
 
-    node[STATE] = { tabs, tasks, ratios };
+    node[STATE] = { tabs, tasks, ratios, strip, count: 0, stripVisible: false };
     onRefresh(node, () => redraw(node));
 
+    const references = replaceWithDom(node, LAYOUT, "minimaxh3_rewriter_references", strip,
+        () => node[STATE].stripVisible ? stripHeight(node, node[STATE].count, 0, 0, 10) : 0);
+    if (references) {
+        node.widgets.splice(node.widgets.indexOf(references), 1);
+        node.widgets.unshift(references);
+    }
+    showWidget(node, INSTRUCTIONS, false);
     replaceWithDom(node, LORA, "minimaxh3_lora", tabs, () => TABS_H);
     replaceWithDom(node, TASK, "minimaxh3_task", tasks, () => TASKS_H);
     replaceWithDom(node, RESOLUTION, "minimaxh3_ratio", ratios, () => ratiosHeight(node, RESOLUTION));
@@ -257,13 +355,50 @@ function build(node) {
     redraw(node);
 }
 
+function restoreWidgetValues(node, info) {
+    if (!Array.isArray(info?.widgets_values)) return info;
+    const values = info.widgets_values;
+    const legacy = LORAS.includes(values[0]) && typeof values[1] === "string"
+        && (values[1] === REF_TASK || Object.hasOwn(FRAME_FOR_TASK, values[1]));
+    const order = !legacy && (info.properties?.[STRIP_FIRST] || LORAS.includes(values[1]))
+        ? [LAYOUT, ...LEGACY_WIDGET_ORDER, INSTRUCTIONS]
+        : [...LEGACY_WIDGET_ORDER, LAYOUT, INSTRUCTIONS];
+    const saved = new Map(values.slice(0, order.length).map((value, index) => [order[index], value]));
+    const named = info.widgets_values_named;
+    if (named && typeof named === "object" && !LORAS.includes(named[LAYOUT])) {
+        for (const [name, value] of Object.entries(named)) saved.set(name, value);
+    }
+    const widgets = (node.widgets ?? []).filter((widget) => widget.serialize !== false);
+    const restored = widgets.map((widget) => saved.has(widget.name) ? saved.get(widget.name) : widget.value);
+    return {
+        ...info,
+        widgets_values: restored,
+        widgets_values_named: Object.fromEntries(widgets.map((widget, index) => [widget.name, restored[index]])),
+    };
+}
+
 function addControls(nodeType) {
     repaintOn(nodeType, build);
+    const configure = nodeType.prototype.configure;
+    nodeType.prototype.configure = function (info, ...rest) {
+        return configure.call(this, restoreWidgetValues(this, info), ...rest);
+    };
+    const serialize = nodeType.prototype.onSerialize;
+    nodeType.prototype.onSerialize = function (info) {
+        const result = serialize?.apply(this, arguments);
+        info.properties = { ...info.properties, [STRIP_FIRST]: true };
+        return result;
+    };
+    const removed = nodeType.prototype.onRemoved;
+    nodeType.prototype.onRemoved = function () {
+        if (this[STATE]?.strip) releasePreviews(this[STATE].strip);
+        return removed?.apply(this, arguments);
+    };
 
     addSlotSwitches(nodeType, {
-        prefixes: PREFIXES,
-        enabled: isSlotEnabled,
-        toggle: toggleSlot,
+        prefixes: [...PREFIXES, STACK],
+        enabled: (node, name) => name === STACK ? !stackLayout(node).off.includes(STACK) : isSlotEnabled(node, name),
+        toggle: (node, name) => name === STACK ? toggleStack(node) : toggleSlot(node, name),
         sound: { names: SOUND_ROWS, enabled: isSoundOn, toggle: toggleSound },
     });
 }

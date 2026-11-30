@@ -35,9 +35,10 @@ import logging
 
 from comfy_api.latest import io
 
+from . import refmod_stack
 from .media import REFERENCE_FPS
 from .nodes import CATEGORY
-from .progress import NodeProgress, announce
+from .progress import NodeProgress, announce, refuse
 from .references import (
     BUNDLE_TYPE,
     MAX_AUDIOS,
@@ -56,12 +57,15 @@ DESCRIPTION = (
     "Takes references that arrive together -- an image batch, a list from another node, or "
     "a bundle from another pack -- and hands them back one to a socket, which is the shape "
     "the writer nodes take.\n\n"
-    "Nothing is loaded, decoded or described here: the values are passed through as they "
+    "Ordinary media are passed through as they "
     "arrived, only sorted by kind and separated. Outputs left over are empty, and an empty "
     "one can be wired or not without changing the run.\n\n"
     "Nine pictures, three clips and three sounds are what Ref2VA can hold, so that is what "
     "there is room for. Anything past it is reported on the summary output rather than "
-    "silently dropped."
+    "silently dropped.\n\n"
+    "Connect Fantastic H3 RefMod Stack's 'mods' to get a RefMod Stack for Ref2VA. "
+    "The adapter keeps its order, latents and weights. Optional H3 VAEs decode the "
+    "look and voice for writers that need to see or hear them."
 )
 
 ITEMS_TOOLTIP = (
@@ -119,6 +123,9 @@ class MiniMaxH3ReferenceAdapter(io.ComfyNode):
                 io.Custom(BUNDLE_TYPE).Input("bundle", optional=True,
                                              tooltip=BUNDLE_TOOLTIP),
                 io.Boolean.Input("split_batches", default=True, tooltip=SPLIT_TOOLTIP),
+                io.Custom(refmod_stack.EXTERNAL_TYPE).Input("mods", optional=True),
+                io.Vae.Input("vae", optional=True, tooltip="H3 video VAE for RefMods without saved frames."),
+                io.Vae.Input("audio_vae", optional=True, tooltip="H3 audio VAE for the RefMod voices."),
             ],
             outputs=[
                 *(io.Image.Output(display_name=f"picture_{number}")
@@ -128,12 +135,13 @@ class MiniMaxH3ReferenceAdapter(io.ComfyNode):
                 *(io.Audio.Output(display_name=f"audio_{number}")
                   for number in range(1, MAX_AUDIOS + 1)),
                 io.String.Output(display_name="summary", tooltip=SUMMARY_TOOLTIP),
+                io.Custom(refmod_stack.TYPE).Output(display_name=refmod_stack.INPUT),
             ],
-            hidden=[io.Hidden.unique_id],
+            hidden=[io.Hidden.unique_id, io.Hidden.prompt],
         )
 
     @classmethod
-    def execute(cls, items=None, bundle=None, split_batches=True):
+    def execute(cls, items=None, bundle=None, split_batches=True, mods=None, vae=None, audio_vae=None):
         node_id = first(cls.hidden.unique_id)
         progress = NodeProgress(node_id)
 
@@ -148,16 +156,34 @@ class MiniMaxH3ReferenceAdapter(io.ComfyNode):
         if warning:
             log.warning("[minimax_h3_rewriter.reference_adapter] %s", warning)
             announce(node_id, [("warn", warning)])
+
+        stack = refmod_stack.Stack()
+        if mods is not None:
+            try:
+                stack, notes = refmod_stack.from_external(mods, first(vae), first(audio_vae))
+            except ValueError as error:
+                refuse(node_id, str(error))
+            summary = "\n".join([summary, refmod_stack.summary(stack), *notes, *refmod_stack.view_notes(stack)])
         progress.text(summary, force=True)
 
         pictures = sorted_out["image"] + [None] * MAX_PICTURES
         videos = sorted_out["video"] + [None] * MAX_VIDEOS
         audios = sorted_out["audio"] + [None] * MAX_AUDIOS
+        state = None
+        if mods is not None:
+            prompt = first(cls.hidden.prompt) or {}
+            source = prompt.get(str(node_id), {}).get("inputs", {}).get("mods")
+            if isinstance(source, list) and len(source) == 2:
+                supplied = prompt.get(str(source[0]), {})
+                if supplied.get("class_type") == "MiniMaxH3RefModStack":
+                    state = supplied.get("inputs", {}).get("stack_state")
         return io.NodeOutput(
             *pictures[:MAX_PICTURES],
             *videos[:MAX_VIDEOS],
             *audios[:MAX_AUDIOS],
             summary,
+            stack,
+            ui=refmod_stack.ui(stack, state) if mods is not None else None,
         )
 
 

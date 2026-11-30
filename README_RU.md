@@ -109,6 +109,7 @@
   - [MiniMax-H3 Reference Adapter](#minimax-h3-reference-adapter)
   - [MiniMax-H3 Reference Slots](#minimax-h3-reference-slots)
   - [MiniMax-H3 RefMod](#minimax-h3-refmod)
+  - [MiniMax-H3 RefMod Stack](#minimax-h3-refmod-stack)
   - [MiniMax-H3 Reference Encode](#minimax-h3-reference-encode)
   - [MiniMax-H3 Prompt Presets](#minimax-h3-prompt-presets)
   - [Виджет duration](#виджет-duration)
@@ -2209,6 +2210,44 @@ RefMod — это референс, закодированный один раз
 18 240 токенов на каждом шаге сэмплинга, столько же, сколько восемнадцать
 референсных картинок в 1344x768 или референсный клип на две с половиной
 секунды. Уменьшение `strength` меняет то, насколько ему следуют, а не его цену.
+
+### MiniMax-H3 RefMod Stack
+
+Откройте **Browse RefMods** и отметьте несколько записей из `models/refmods`.
+В карточках можно раздельно включать внешность и звук, задавать силу от 0 до 1
+и число копий. Перетаскивание меняет порядок. Нода показывает число записей,
+активных каналов, дополнительных копий и токенов H3. Именованные пресеты
+хранятся в пользовательской папке ComfyUI. В workflow сохраняются выбранные
+имена и настройки.
+
+```text
+MiniMax-H3 RefMod Stack.refmod_stack -> Universal Writer.refmod_stack
+Universal Writer.references         -> MiniMax-H3 Reference Encode.references
+Universal Writer.rewritten_prompt   -> MiniMax-H3 Reference Encode.prompt
+```
+
+Если набор уже собран в **Fantastic H3 RefMod Stack**, подключите его `mods`
+к `mods` ноды **MiniMax-H3 Reference Adapter** и используйте её выход
+`refmod_stack` в той же схеме. Вес Fantastic 2.7 сохранится как три компонента
+с весами 1, 1 и 0.7.
+
+Выберите Ref2VA в Universal Writer, API Universal Writer, Qwen Rewriter или
+на вкладке Omni в Universal Rewriter. В Prompt Rewriter Omni задача называется
+Ref2AV. Чтобы увидеть чипы перед написанием промта, выполните прогон с
+`bypass`. Галочка у входа управляет всей коллекцией. В чипах можно менять
+порядок вместе с обычными референсами, отключать компоненты и редактировать
+инструкции. Общий набор вмещает до девяти картинок, трёх клипов и трёх
+самостоятельных звуков. API Universal Writer и Qwen Rewriter также ограничивают
+общий набор двенадцатью референсами и учитывают ограничения модели.
+
+Подключите видео-VAE H3 к `vae`, когда файл не содержит сохранённых кадров,
+и аудио-VAE H3 к `audio_vae`, когда писатель должен услышать звук.
+Qwen Rewriter берёт описание звука из **+ instr** или из сохранённого RefMod.
+Reference Encode использует латенты RefMod и заданные веса для conditioning.
+
+После первого прогона с видео-VAE нода и библиотека показывают первый
+декодированный кадр даже после перезапуска ComfyUI. Кэш хранит до 512 JPEG
+размером 96x96 в `<папка пользователя ComfyUI>/minimax_h3_rewriter/cache/refmod_previews`.
 
 ### MiniMax-H3 Reference Encode
 

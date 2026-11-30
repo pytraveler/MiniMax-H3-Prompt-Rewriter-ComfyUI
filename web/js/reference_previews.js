@@ -1,5 +1,6 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
+import { stackPreview } from "./refmod_stack.js";
 import { refresh } from "./mmx_controls.js";
 import { refmodAt, refmodPreview } from "./refmods.js";
 
@@ -150,6 +151,7 @@ function remember(id, slots) {
 }
 
 export function previewFor(node, slot, kind) {
+    if (slot.startsWith("mod_")) return stackPreview(node, slot, kind);
     const file = loaderFile(node, slot);
     const got = recordOf(node)?.[slot];
     let data = null;

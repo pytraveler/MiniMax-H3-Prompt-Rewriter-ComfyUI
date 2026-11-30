@@ -113,6 +113,7 @@
   - [MiniMax-H3 Reference Adapter 参考素材适配器](#minimax-h3-reference-adapter-参考素材适配器)
   - [MiniMax-H3 Reference Slots 参考素材插槽](#minimax-h3-reference-slots-参考素材插槽)
   - [MiniMax-H3 RefMod 已保存的参考素材](#minimax-h3-refmod-已保存的参考素材)
+  - [MiniMax-H3 RefMod Stack 参考素材集合](#minimax-h3-refmod-stack-参考素材集合)
   - [MiniMax-H3 Reference Encode 参考素材编码](#minimax-h3-reference-encode-参考素材编码)
   - [MiniMax-H3 Prompt Presets 提示词预设](#minimax-h3-prompt-presets-提示词预设)
   - [时长小部件](#时长小部件)
@@ -1905,6 +1906,38 @@ RefMod 是一份编码过一次并保存下来的参考素材：图片、片段�
 RefMod 在采样时并不免费。节点的说明文字会写出它的代价，而有些分享出来的很重：一组十张
 1024x1824 的照片是 18,240 个 token，每个采样步都要带着，相当于十八张 1344x768 的参考
 图片，或者一段两秒半的参考片段。降低 `strength` 改变的是遵循的程度，而不是代价。
+
+### MiniMax-H3 RefMod Stack 参考素材集合
+
+打开 **Browse RefMods**，从 `models/refmods` 中选择多个已保存的参考素材。
+每张卡片可分别启用外观和声音，也可设置 0 到 1 的强度以及副本数量。拖动卡片即可重新排序。
+节点会显示已选条目、启用的通道、额外副本和 H3 token 数量。命名预设保存在 ComfyUI
+的用户目录中，工作流也会保存所选条目的名称与设置。
+
+```text
+MiniMax-H3 RefMod Stack.refmod_stack -> Universal Writer.refmod_stack
+Universal Writer.references         -> MiniMax-H3 Reference Encode.references
+Universal Writer.rewritten_prompt   -> MiniMax-H3 Reference Encode.prompt
+```
+
+如果已有 **Fantastic H3 RefMod Stack**，将它的 `mods` 输出连接到
+**MiniMax-H3 Reference Adapter** 的 `mods`，再按同样的方式连接适配器的
+`refmod_stack`。Fantastic 的权重 2.7 会保留为三个组件，强度依次为 1、1 和 0.7。
+
+在 Universal Writer、API Universal Writer、Qwen Rewriter 或 Universal Rewriter
+的 Omni 标签中选择 Ref2VA。Prompt Rewriter Omni 将此任务称为 Ref2AV。
+生成提示词前可开启 `bypass` 运行一次以显示参考素材卡片。输入端的复选框控制整个集合。
+每张卡片都可以与普通参考素材一起排序、单独启用或关闭，以及编辑指令。
+合并后的参考素材最多有九张图片、三段视频和三段独立音频。API Universal Writer
+和 Qwen Rewriter 另有十二个参考素材的总数限制，并遵循所选模型的限制。
+
+若文件没有保存画面，请将 H3 视频 VAE 连接到 `vae`。需要让编写器读取声音时，请将
+H3 音频 VAE 连接到 `audio_vae`。Qwen Rewriter 使用 **+ instr** 或 RefMod 中保存的声音描述。
+Reference Encode 使用 RefMod 的 latent 和强度构建条件。
+
+连接视频 VAE 并运行一次后，节点和素材库会使用首帧缩略图，重启 ComfyUI 后也能直接查看。
+缓存位于 `<ComfyUI 用户目录>/minimax_h3_rewriter/cache/refmod_previews`，
+最多保存 512 张 96x96 的 JPEG 缩略图。
 
 ### MiniMax-H3 Reference Encode 参考素材编码
 

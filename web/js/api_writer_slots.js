@@ -3,7 +3,7 @@ import { installStyle } from "./mmx_controls.js";
 
 const SELECTOR = ".mmx-api-input-switch";
 
-const apiSlot = (name) => /^ref_(?:[0-9]|1[01])$/.test(name) ? name : null;
+const apiSlot = (name) => name === "refmod_stack" || /^ref_(?:[0-9]|1[01])$/.test(name) ? name : null;
 
 export function apiInputSwitches(nodes, enabled, toggle, slotName = apiSlot) {
     let pending = false;

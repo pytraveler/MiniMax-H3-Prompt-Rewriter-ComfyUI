@@ -34,10 +34,17 @@ import json
 import logging
 import math
 import os
+import re
 import struct
+from base64 import b64decode
 from dataclasses import dataclass, field
+from fractions import Fraction
+from hashlib import sha256
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+from threading import Lock
 
-from . import paths
+from . import api_config, paths
 
 log = logging.getLogger(__name__)
 
@@ -213,6 +220,19 @@ def _channel(kind: str) -> str:
     return "audio" if kind == AUDIO_KIND else "visual"
 
 
+def bundle_parts(path: str, meta: dict, tensors: dict):
+    members = meta.get("members")
+    if not isinstance(members, list):
+        return
+    for index, member in enumerate(members[:BUNDLE_LIMIT]):
+        if not isinstance(member, dict):
+            continue
+        kind = member.get("kind")
+        shape = _shape(tensors, f"ref_{index}")
+        if kind in VISUAL_KINDS + (AUDIO_KIND,) and _fits(kind, shape):
+            yield Part(path, index, kind, tokens_of(kind, shape))
+
+
 def parts_of(path: str, meta: dict, tensors: dict) -> dict[str, Part]:
     """The look and the voice one file holds, by channel.
 
@@ -223,17 +243,8 @@ def parts_of(path: str, meta: dict, tensors: dict) -> dict[str, Part]:
     """
     found: dict[str, Part] = {}
     if meta.get("kind") == "bundle":
-        members = meta.get("members")
-        if not isinstance(members, list):
-            return found
-        for index, member in enumerate(members[:BUNDLE_LIMIT]):
-            if not isinstance(member, dict):
-                continue
-            kind = member.get("kind")
-            shape = _shape(tensors, f"ref_{index}")
-            if kind not in VISUAL_KINDS + (AUDIO_KIND,) or not _fits(kind, shape):
-                continue
-            found.setdefault(_channel(kind), Part(path, index, kind, tokens_of(kind, shape)))
+        for part in bundle_parts(path, meta, tensors):
+            found.setdefault(_channel(part.kind), part)
         return found
 
     kind = meta.get("kind")
@@ -262,6 +273,18 @@ def _file_parts(path: str, stamp: tuple) -> tuple[dict[str, Part], bool]:
     bundle = bool(meta) and meta.get("kind") == "bundle"
     _PARTS[path] = (stamp, found, bundle)
     return found, bundle
+
+
+def _stat(path: str) -> tuple:
+    try:
+        status = os.stat(path)
+        return status.st_size, status.st_mtime_ns
+    except OSError:
+        return None, None
+
+
+def _file_stamp(path: str) -> tuple:
+    return _stat(path), _stat(os.path.splitext(path)[0] + ".json")
 
 
 def scan(directories) -> list[Item]:
@@ -293,11 +316,10 @@ def scan(directories) -> list[Item]:
                     continue
                 taken.add(own.casefold())
                 path = os.path.join(folder, file)
-                try:
-                    status = os.stat(path)
-                except OSError:
+                stamp = _file_stamp(path)
+                if stamp[0][0] is None:
                     continue
-                found, bundle = _file_parts(path, (status.st_size, status.st_mtime_ns))
+                found, bundle = _file_parts(path, stamp)
                 if not found:
                     continue
 
@@ -353,6 +375,20 @@ def listing() -> list[Item]:
     return scan(roots())
 
 
+def stack_listing() -> list[Item]:
+    """The usual entries, plus individually pickable members of compound bundles."""
+    items = listing()
+    extras = []
+    for item in items:
+        bundles = {part.path for _, part in item.parts() if part.member is not None}
+        for path in sorted(bundles):
+            meta, tensors = read_header(path)
+            for part in bundle_parts(path, meta or {}, tensors):
+                name = f"{item.name}#member:{part.member + 1}"
+                extras.append(Item(name, **{_channel(part.kind): part}))
+    return items + extras
+
+
 def choices() -> list[str]:
     names = [item.name for item in listing()]
     return names or [NONE_FOUND]
@@ -370,17 +406,16 @@ def find(name: str) -> Item | None:
 
 def stamp(name: str) -> str:
     """What changes when the files behind an entry do, for ComfyUI's cache."""
-    item = find(name)
+    return item_stamp(name, find(name))
+
+
+def item_stamp(name: str, item: Item | None) -> str:
     if item is None:
         return f"missing:{name}"
-    marks = []
-    for _channel_name, part in item.parts():
-        try:
-            status = os.stat(part.path)
-            marks.append([part.path, part.member, status.st_size, status.st_mtime_ns])
-        except OSError:
-            marks.append([part.path, part.member, None, None])
-    return json.dumps(marks)
+    return json.dumps([
+        [part.path, part.member, *_file_stamp(part.path)]
+        for _, part in item.parts()
+    ])
 
 
 def preview_file(item: Item) -> str:
@@ -404,6 +439,91 @@ def preview_file(item: Item) -> str:
 
 
 IMAGE_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
+_DECODED_PREVIEWS: dict[tuple, tuple[tuple, bytes]] = {}
+_DECODED_PREVIEW_LOCK = Lock()
+_DECODED_PREVIEW_LIMIT = 128
+_PREVIEW_DISK_LIMIT = 512
+_PREVIEW_BYTE_LIMIT = 48 << 10
+_PREVIEW_NAME = re.compile(r"[0-9a-f]{64}\.jpg")
+
+
+def preview_stamp(part: Part) -> tuple:
+    return part.path, part.member, _file_stamp(part.path)
+
+
+def _preview_cache_file(stamp: tuple) -> Path:
+    path, member, version = stamp
+    key = json.dumps([paths.path_key(path), member, version]).encode("ascii")
+    return api_config.user_root() / "cache" / "refmod_previews" / (sha256(key).hexdigest() + ".jpg")
+
+
+def _trim_preview_cache(keep: Path) -> None:
+    with os.scandir(keep.parent) as listing:
+        files = [file for file in listing if file.name != keep.name and _PREVIEW_NAME.fullmatch(file.name)
+                 and file.is_file(follow_symlinks=False)]
+    excess = len(files) + 1 - _PREVIEW_DISK_LIMIT
+    if excess > 0:
+        files.sort(key=lambda file: file.stat(follow_symlinks=False).st_mtime_ns)
+        for file in files[:excess]:
+            Path(file.path).unlink(missing_ok=True)
+
+
+def _save_decoded_preview(stamp: tuple, picture: bytes) -> None:
+    destination = _preview_cache_file(stamp)
+    destination.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    temporary = None
+    try:
+        with NamedTemporaryFile(dir=destination.parent, prefix=".refmod-", delete=False) as draft:
+            temporary = Path(draft.name)
+            draft.write(picture)
+        temporary.replace(destination)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+    _trim_preview_cache(destination)
+
+
+def _small_jpeg(picture: bytes) -> bool:
+    return (len(picture) <= _PREVIEW_BYTE_LIMIT
+            and picture.startswith(b"\xff\xd8\xff") and picture.endswith(b"\xff\xd9"))
+
+
+def remember_decoded_preview(stamp: tuple, thumbnail: str | None) -> None:
+    """Keep the already-rendered Stack thumbnail for the exact version it decoded."""
+    prefix = "data:image/jpeg;base64,"
+    if not thumbnail or not thumbnail.startswith(prefix) or len(thumbnail) > (64 << 10):
+        return
+    path, member, version = stamp
+    try:
+        picture = b64decode(thumbnail[len(prefix):], validate=True)
+    except ValueError:
+        return
+    if not _small_jpeg(picture):
+        return
+    with _DECODED_PREVIEW_LOCK:
+        if version != _file_stamp(path):
+            return
+        _DECODED_PREVIEWS[(path, member)] = (version, picture)
+        if len(_DECODED_PREVIEWS) > _DECODED_PREVIEW_LIMIT:
+            _DECODED_PREVIEWS.pop(next(iter(_DECODED_PREVIEWS)))
+        try:
+            _save_decoded_preview(stamp, picture)
+        except (OSError, api_config.ConfigError):
+            log.debug("Could not persist a RefMod thumbnail", exc_info=True)
+
+
+def _decoded_preview(part: Part) -> bytes | None:
+    stamp = preview_stamp(part)
+    with _DECODED_PREVIEW_LOCK:
+        received = _DECODED_PREVIEWS.get((part.path, part.member))
+    if received is not None and received[0] == stamp[2]:
+        return received[1]
+    try:
+        with _preview_cache_file(stamp).open("rb") as handle:
+            picture = handle.read(_PREVIEW_BYTE_LIMIT + 1)
+    except (OSError, api_config.ConfigError):
+        return None
+    return picture if _small_jpeg(picture) else None
 
 
 def _stored_picture(part: Part) -> bytes:
@@ -428,6 +548,9 @@ def preview_bytes(item: Item) -> tuple[bytes, str] | None:
             return handle.read(), IMAGE_TYPES[os.path.splitext(found)[1].lower()]
     if item.visual and item.visual.stored:
         return _stored_picture(item.visual), "image/jpeg"
+    picture = _decoded_preview(item.visual) if item.visual else None
+    if picture is not None:
+        return picture, "image/jpeg"
     return None
 
 
@@ -440,7 +563,7 @@ def entry_record(item: Item) -> dict:
         }
     if item.audio:
         record["audio"] = {"kind": AUDIO_KIND, "tokens": item.audio.tokens}
-    record["preview"] = bool(item.visual and (item.visual.stored or preview_file(item)))
+    record["preview"] = bool(item.visual and (item.visual.stored or preview_file(item) or _decoded_preview(item.visual)))
     return record
 
 
@@ -476,6 +599,9 @@ class RefMod:
     times: list = field(default_factory=list)
     sound: object = None
     view: object = None
+    description: str = ""
+    retained_attributes: str = ""
+    pair_id: str = ""
 
     @property
     def channel(self) -> str:
@@ -518,6 +644,21 @@ def _unpack(tensors) -> object:
     return torch.from_numpy(numpy.stack(frames))
 
 
+def _read_pictures(handle, meta: dict, stored: bool) -> tuple[object, list]:
+    times = [float(t) for t in (meta.get("enc_times") or [])] if stored else []
+    if not times:
+        return None, []
+    return _unpack([handle.get_tensor(f"enc_{index}") for index in range(len(times))]), times
+
+
+def stored_pictures(path: str, meta: dict) -> tuple[object, list]:
+    """Read the encoder media from a validated, library-owned file."""
+    from safetensors import safe_open
+
+    with safe_open(path, framework="pt", device="cpu") as handle:
+        return _read_pictures(handle, meta, True)
+
+
 def load_part(name: str, part: Part, strength: float = 1.0) -> RefMod:
     """Read one reference of an entry into memory, latent and stored pictures."""
     from safetensors import safe_open
@@ -532,8 +673,7 @@ def load_part(name: str, part: Part, strength: float = 1.0) -> RefMod:
 
     with safe_open(part.path, framework="pt", device="cpu") as handle:
         latent = handle.get_tensor(key).float()
-        times = [float(t) for t in (meta.get("enc_times") or [])] if part.stored else []
-        pictures = _unpack([handle.get_tensor(f"enc_{index}") for index in range(len(times))]) if times else None
+        pictures, times = _read_pictures(handle, meta, part.stored)
 
     if not _fits(part.kind, [int(n) for n in latent.shape]):
         raise ValueError(
@@ -552,6 +692,8 @@ def load_part(name: str, part: Part, strength: float = 1.0) -> RefMod:
         concept=str(meta.get("concept_type") or ""),
         pictures=pictures,
         times=times,
+        description=_text(meta.get("description")),
+        retained_attributes=_text(meta.get("retained_attributes")),
     )
 
 
@@ -633,6 +775,27 @@ def decode_sound(mod: RefMod, audio_vae) -> None:
     decoded = vae_decode_audio(audio_vae, {"samples": mod.latent})
     rate = getattr(audio_vae.first_stage_model, "output_sample_rate", 0) or decoded["sample_rate"]
     mod.sound = {"waveform": decoded["waveform"].detach().float().cpu(), "sample_rate": int(rate)}
+
+
+def prepare_view(mod: RefMod, vae=None, audio_vae=None) -> None:
+    """Supply the regular ComfyUI media a writer can read for this RefMod."""
+    if mod.kind == AUDIO_KIND:
+        if audio_vae is not None:
+            decode_sound(mod, audio_vae)
+        mod.view = mod.sound
+        return
+    if vae is not None:
+        decode_pictures(mod, vae)
+    if mod.pictures is None:
+        return
+    if mod.kind == "image":
+        mod.view = mod.pictures[:1]
+        return
+    from comfy_api.latest import InputImpl, Types
+
+    mod.view = InputImpl.VideoFromComponents(Types.VideoComponents(
+        images=mod.pictures, audio=None, frame_rate=Fraction(ENCODER_FPS),
+    ))
 
 
 def _low_pass(latent):
@@ -791,7 +954,7 @@ def halves(found) -> dict[str, str]:
     """
     entries: dict[str, dict[str, str]] = {}
     for slot, mod in found:
-        entries.setdefault(mod.name, {}).setdefault(mod.channel, slot)
+        entries.setdefault(mod.pair_id or mod.name, {}).setdefault(mod.channel, slot)
     paired = {}
     for entry in entries.values():
         if len(entry) == 2:
