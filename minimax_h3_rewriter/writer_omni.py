@@ -51,6 +51,7 @@ from . import (
     snapshot,
 )
 from .catalog import FORMAT_GGUF, FORMAT_TRANSFORMERS
+from . import ref_edit
 from . import refmod_stack as stacks
 from .constants import (
     MERGE_AUTO,
@@ -649,6 +650,12 @@ def _with_media(
         )
 
 
+def edit_request(prompt, task, mode, references, node_id):
+    # The adapter's trained system turn stays intact, including on a repair pass.
+    roles = (LABEL_PREFIX[ref.kind] for ref in references)
+    return ref_edit.extend(prompt, ref_edit.instructions(task, mode, roles, node_id))
+
+
 def rewrite_omni(
     model: str,
     prompt: str,
@@ -935,6 +942,7 @@ class MiniMaxH3PromptWriterOmni(io.ComfyNode):
                 ),
                 io.String.Input("reference_instructions", default="{}", optional=True, tooltip=INSTRUCTIONS_TOOLTIP),
                 stacks.input_socket(),
+                ref_edit.input_socket(),
             ],
             outputs=[
                 io.String.Output(display_name="rewritten_prompt"),
@@ -989,6 +997,7 @@ class MiniMaxH3PromptWriterOmni(io.ComfyNode):
         library_pick="",
         reference_instructions="{}",
         refmod_stack=None,
+        edit_mode=ref_edit.STANDARD,
     ) -> io.NodeOutput:
         given = dict(locals())
         progress = NodeProgress(cls.hidden.unique_id)
@@ -1047,6 +1056,7 @@ class MiniMaxH3PromptWriterOmni(io.ComfyNode):
             )
 
         if not saved and wanted != TEXT_TASK:
+            prompt = edit_request(prompt, wanted, edit_mode, connected, progress.node_id)
             refuse_unseen(connected, cls.hidden.unique_id)
         turn = connected if saved else with_sounds(connected, wanted, cls.hidden.unique_id)
         text = saved or rewrite_omni(

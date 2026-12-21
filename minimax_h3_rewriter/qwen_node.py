@@ -12,6 +12,7 @@ import time
 from . import aspect, checks, guide_prompt, guides, library, memory, qwen_engine, qwen_models, qwen_prompt, repair, resident, system_prompts
 from .api_contract import ContractError, Generation, make_job, reference_manifest
 from .api_multimedia import REFERENCE_TYPES, Transport, arrange_references
+from . import ref_edit
 from . import refmod_stack as stacks
 from .api_text import read_answer
 from .api_writer import _announce_previews, _snapshots
@@ -76,6 +77,7 @@ class MiniMaxH3QwenRewriter:
             "options": (OPTIONS_TYPE,),
             "aspect_ratio": ("STRING", {"forceInput": True, "tooltip": aspect.TOOLTIP}),
             stacks.INPUT: (stacks.TYPE, {"lazy": True, "tooltip": stacks.TOOLTIP}),
+            "edit_mode": ref_edit.input_spec(),
         }, "hidden": {"unique_id": "UNIQUE_ID"}}
 
     RETURN_TYPES = ("STRING",) * len(TEXT_OUTPUTS) + (SLOTS_TYPE,)
@@ -118,7 +120,7 @@ class MiniMaxH3QwenRewriter:
     async def execute(self, reference_layout, task, resolution, duration, model, prompt, system_prompt="",
                       greedy=False, seed=0, keep_model_loaded=False, bypass=False, repeat_last=False,
                       reference_instructions="{}", reference_descriptions="{}", library_pick="",
-                      options=None, aspect_ratio=None, unique_id=None, refmod_stack=None, **references):
+                      options=None, aspect_ratio=None, unique_id=None, refmod_stack=None, edit_mode=ref_edit.STANDARD, **references):
         if task not in guide_prompt.ALL_MODES:
             raise ValueError("Unknown H3 task.")
         if any(type(value) is not bool for value in (greedy, keep_model_loaded, bypass, repeat_last)):
@@ -129,6 +131,7 @@ class MiniMaxH3QwenRewriter:
                                                               reference_instructions, reference_descriptions)
         stacks.check_limits(((asset.spec.slot, asset.spec.role) for asset in assets), unique_id, 12)
         if task == guide_prompt.REF_MODE and not assets and not bypass:
+            ref_edit.instructions(task, edit_mode, (), unique_id)
             message = ("Ref2VA needs at least one enabled reference. Enable a connected reference "
                        "input or a component of the RefMod Stack.")
             progress.finish(message)
@@ -147,6 +150,7 @@ class MiniMaxH3QwenRewriter:
         ratio = _ratio(aspect_ratio, resolution)
         given = {"model": model, "task": task, "duration": duration, "resolution": ratio,
                  "prompt_file": settings.prompt_file, "options": asdict(settings),
+                 "edit_mode": edit_mode,
                  "input_digest": hashlib.sha256(str((prompt, system_prompt, reference_layout,
                                 reference_instructions, reference_descriptions,
                                 stacks.id_signature(supplied))).encode("utf-8", "replace")).hexdigest()}
@@ -166,6 +170,7 @@ class MiniMaxH3QwenRewriter:
             progress.finish("Reused a kept prompt")
             return (reading.text,) + tuple(reading.sections.get(name, "") for name in ALL_FIELDS) + (
                 reference_text, "", checks.describe(reading.issues), report, handed)
+        edit = ref_edit.instructions(task, edit_mode, (one.spec.role for one in assets), unique_id)
         system_prompt = system_prompts.resolve(system_prompt, settings.system_prompt_file, unique_id)
         choice = qwen_models.resolve(model)
         qwen_prompt.validate_family(choice.family, task, assets)
@@ -184,6 +189,8 @@ class MiniMaxH3QwenRewriter:
         if not system_prompt.strip():
             guide = await _worker(lambda: guides.text(guide_prompt.GUIDE_FOR_MODE[task], settings.auto_download, progress))
             job = replace(job, system_prompt=qwen_prompt.system(guide, task))
+        if edit:
+            job = replace(job, system_prompt=ref_edit.extend(job.system_prompt, edit))
         messages, images = qwen_prompt.build(job, transport)
         files = await _worker(lambda: qwen_models.ensure(choice, settings, progress))
         started = time.monotonic()

@@ -955,6 +955,20 @@ Audio 1: voice-timbre reference for the woman — low, unhurried, slight rasp
 [MiniMax-H3 Reference Caption](#minimax-h3-reference-caption) — прямо из самих
 ассетов.
 
+**Режимы редактирования Ref2VA.** В режиме **Standard** нода пишет обычный промт.
+**Motion Transfer** переносит движения из ролика в сцену с картинки, сохраняя
+персонажей и обстановку на ней. **Character Replacement** заменяет выбранных
+персонажей в видео, сохраняя обстановку, движение камеры и действия. Оба режима
+используют первое активное видео и хотя бы одну картинку. В этой текстовой
+ноде опиши их в `reference_assets` на отдельных строках с метками `Video 1:` и `Picture 1:`.
+
+Такой же переключатель есть под Ref2VA в Universal Writer, API Universal Writer,
+Qwen Rewriter и на вкладке Omni в Universal Rewriter. В Prompt Rewriter Omni
+выбери REF2AV. Через **+ instr** на чипе картинки можно указать, кого заменить,
+например «танцовщицу, которая передаёт шарф». На выходе один промт по
+[гайду LightX2V](https://github.com/ModelTC/LightX2V/blob/main/.agents/skills/h3-video-edit/SKILL.md).
+Сам видеогенератор настраивается отдельно.
+
 ### MiniMax-H3 Universal Writer
 
 Для записи H3-промта через запущенную локальную LLM или удаленный API есть отдельный

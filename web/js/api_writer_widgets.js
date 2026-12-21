@@ -1,4 +1,5 @@
 import { app } from "../../scripts/app.js";
+import { editHint, installTaskRows } from "./ref_edit.js";
 import { STACK, stackAvailable, stackConnected, stackSlots } from "./refmod_stack.js";
 import { api } from "../../scripts/api.js";
 import { addDurationLimit, applyDurationCeiling } from "./duration_limit.js";
@@ -232,10 +233,12 @@ function render(node) {
         instruction.onclick = (event) => { event.stopPropagation(); editInstruction(node, entry); };
         chip.appendChild(instruction);
         chip.addEventListener("pointerdown", (event) => startGesture(node, chip, role, entry, event));
+        editHint(node, entry, chip);
         state.strip.appendChild(chip);
     }
     if (!entries.length) state.strip.textContent = stackConnected(node) ? "Run Ref2VA to load the RefMod Stack chips."
         : "Connect images, video, audio or RefMods to ref_0 and the next free slot.";
+    state.renderModes?.();
     renderSegments(state.tasks, widgetValues(node, "task").map((name) => {
         const pictures = entries.filter((entry) => !entry.stack && entry.on && entry.role === "Picture").length;
         const wanted = { I2VA: 1, FL2VA: 2, L2VA: 1 }[name];
@@ -342,7 +345,7 @@ function build(node) {
     for (const name of OPTION_WIDGETS) showWidget(node, name, false);
     replaceWithDom(node, LAYOUT, "minimaxh3_api_references", holder,
         () => stripHeight(node, node[STATE].count, 12, 3, MARGIN));
-    replaceWithDom(node, "task", "minimaxh3_api_task", tasks, () => 26);
+    node[STATE].renderModes = installTaskRows(node, "minimaxh3_api_task", tasks);
     replaceWithDom(node, "resolution", "minimaxh3_api_ratio", ratios, () => ratiosHeight(node, "resolution"));
     replaceWithDom(node, "model", "minimaxh3_api_model", models.holder, () => 43);
     node.addDOMWidget("api_recipient", "minimaxh3_api_recipient", recipient, {

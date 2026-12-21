@@ -295,6 +295,28 @@ def test_node_uses_standard_guide_and_its_output_contract(node_environment, monk
         assert sent["response_format"]["json_schema"]["schema"]["required"] == list(SECTIONS)
 
 
+@pytest.mark.parametrize("mode,marker", [
+    ("Motion Transfer", "attribute_transfer"),
+    ("Character Replacement", "partially_preserved"),
+])
+def test_ref_edit_extends_custom_system_and_keeps_user_text(node_environment, mode, marker):
+    directory, _ = node_environment
+    with fake_server() as api:
+        profile = local_profile(api)
+        config.save_profiles(profiles.ProfileSet((profile,)), directory)
+        api.body = completion("Edited scene")
+        image = types.SimpleNamespace(shape=(1, 64, 64, 3))
+        frames = types.SimpleNamespace(shape=(8, 64, 64, 3))
+        run_node(profile.id, "Ref2VA", "Follow the dancer.", "16:9", 5, 512,
+                 system_prompt="My guide.", edit_mode=mode, media_mode="descriptions",
+                 ref_0=image, ref_1=frames, reference_layout='{"roles":{"ref_1":"Video"}}',
+                 reference_descriptions='{"ref_0":"In red","ref_1":"A dancer"}')
+        system, user = api.calls[0]["body"]["messages"]
+        assert system["content"].startswith("My guide.\n\nRef2VA edit: " + mode)
+        assert marker in system["content"]
+        assert user["content"].endswith("original_prompt:\nFollow the dancer.")
+
+
 def test_missing_or_broken_configuration_does_not_hide_the_node(node_environment):
     directory, _messages = node_environment
     assert writer.MiniMaxH3ApiUniversalWriter.INPUT_TYPES()["required"]["profile_id"][0] == ["configure-a-profile"]

@@ -6,6 +6,15 @@ The version in `pyproject.toml`, the git tag and the release on GitHub always sa
 the same thing; the release workflow refuses a tag that disagrees with
 `pyproject.toml`, or one that neither changelog has a section for.
 
+## 0.39.0 - 2026-12-22
+
+### Added
+
+- **Motion Transfer** takes the movement from the first enabled video and keeps the characters and setting from the reference images.
+- **Character Replacement** swaps selected performers for the pictured characters while preserving the original scene, camera work and actions. Use **+ instr** on an image chip to identify the performer.
+- Both modes write a single Ref2VA prompt in Prompt Writer (Ref2VA), Universal Writer, API Universal Writer, Qwen Rewriter, Prompt Rewriter Omni and the Omni tab of Universal Rewriter. Existing workflows use **Standard** by default.
+- Chip hints explain each reference's role. If the video or image is missing, the node tells you what to enable before generation. In the text-only Prompt Writer, describe them on separate lines starting with `Video 1:` and `Picture 1:` in `reference_assets`.
+
 ## 0.38.0 - 2026-11-30
 
 ### Added

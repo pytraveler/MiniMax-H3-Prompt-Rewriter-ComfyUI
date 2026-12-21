@@ -50,6 +50,7 @@ from . import (
     snapshot,
     system_prompts,
 )
+from . import ref_edit
 from . import refmod_stack as stacks
 from .constants import (
     RESOLUTIONS,
@@ -671,6 +672,7 @@ class MiniMaxH3UniversalWriter(io.ComfyNode):
                     tooltip=library.PICK_TOOLTIP,
                 ),
                 stacks.input_socket(),
+                ref_edit.input_socket(),
             ],
             outputs=[
                 io.String.Output(display_name="rewritten_prompt"),
@@ -735,6 +737,7 @@ class MiniMaxH3UniversalWriter(io.ComfyNode):
         repeat_last=False,
         library_pick="",
         refmod_stack=None,
+        edit_mode=ref_edit.STANDARD,
     ) -> io.NodeOutput:
         given = dict(locals())
         progress = NodeProgress(cls.hidden.unique_id)
@@ -788,6 +791,9 @@ class MiniMaxH3UniversalWriter(io.ComfyNode):
         if kept is not None:
             return io.NodeOutput(*kept, handed_on)
 
+        edit = ref_edit.instructions(
+            task, edit_mode, (asset.role for asset in assets), progress.node_id, block=block,
+        )
         resolution = aspect.resolve(aspect_ratio, resolution)
 
         settings = dict(DEFAULT_OPTIONS)
@@ -967,7 +973,7 @@ class MiniMaxH3UniversalWriter(io.ComfyNode):
         shown = checks.block_kinds(material)
         text = _guided_text(
             task, writer_model, prompt, resolution, duration, material,
-            greedy, seed, keep_model_loaded, settings, progress, system_prompt,
+            greedy, seed, keep_model_loaded, settings, progress, system_prompt, edit,
         )
 
         names = guide_prompt.FIELDS_FOR_MODE[task]
@@ -975,7 +981,7 @@ class MiniMaxH3UniversalWriter(io.ComfyNode):
             text, progress,
             lambda extra: _guided_text(
                 task, writer_model, prompt + extra, resolution, duration, material,
-                greedy, seed, keep_model_loaded, settings, progress, system_prompt,
+                greedy, seed, keep_model_loaded, settings, progress, system_prompt, edit,
             ),
             names, task=task, duration=duration,
             having=shown,

@@ -29,6 +29,7 @@ from . import (
     model_sections,
     mtmd_engine,
     ollama_store,
+    ref_edit,
     repair,
     system_prompts,
 )
@@ -1554,6 +1555,7 @@ def _guided_text(
     settings: dict,
     progress: NodeProgress,
     system_prompt: str = "",
+    edit: str = "",
 ) -> str:
     """Run one guided rewrite and return the model's raw answer.
 
@@ -1569,6 +1571,7 @@ def _guided_text(
     messages = guide_prompt.build_messages(
         guide, mode, prompt, resolution, duration, references, system=given
     )
+    messages[0]["content"] = ref_edit.extend(messages[0]["content"], edit)
     return run_messages(
         model, messages, greedy, seed, keep_model_loaded, settings, progress, label=mode
     )
@@ -2002,6 +2005,7 @@ class MiniMaxH3GuidedWriterRef:
                 ),
                 "repeat_last": ("BOOLEAN", {"default": False, "tooltip": memory.REPEAT_TOOLTIP}),
                 "library_pick": ("STRING", {"default": "", "tooltip": library.PICK_TOOLTIP}),
+                "edit_mode": ref_edit.input_spec(),
             },
             "hidden": {"unique_id": "UNIQUE_ID"},
         }
@@ -2045,6 +2049,7 @@ class MiniMaxH3GuidedWriterRef:
         repeat_last=False,
         library_pick="",
         unique_id=None,
+        edit_mode=ref_edit.STANDARD,
     ):
         given = dict(locals())
         if bypass:
@@ -2070,10 +2075,13 @@ class MiniMaxH3GuidedWriterRef:
         shown = checks.typed_kinds(reference_assets)
 
         if not saved:
+            edit = ref_edit.instructions(
+                guide_prompt.REF_MODE, edit_mode, (), unique_id, block=reference_assets, text_only=True,
+            )
             system_prompt = system_prompts.resolve(system_prompt, settings.get(system_prompts.FIELD, ""), unique_id)
         text = saved or _guided_text(
             guide_prompt.REF_MODE, model, prompt, resolution, duration, reference_assets,
-            greedy, seed, keep_model_loaded, settings, progress, system_prompt,
+            greedy, seed, keep_model_loaded, settings, progress, system_prompt, edit,
         )
         if not saved:
             text = _fix_once(
@@ -2081,7 +2089,7 @@ class MiniMaxH3GuidedWriterRef:
                 lambda extra: _guided_text(
                     guide_prompt.REF_MODE, model, prompt + extra, resolution, duration,
                     reference_assets, greedy, seed, keep_model_loaded, settings, progress,
-                    system_prompt,
+                    system_prompt, edit,
                 ),
                 REF_OUTPUT_FIELDS, task=guide_prompt.REF_MODE, duration=duration,
                 having=shown, fallback="detailed_description", settings=settings,

@@ -964,6 +964,20 @@ analysis from them. Or let
 [MiniMax-H3 Reference Caption](#minimax-h3-reference-caption) write those lines
 for you from the assets themselves.
 
+**Ref2VA edit modes.** Choose **Standard** for the usual prompt, **Motion Transfer**
+to keep the people and setting from the images and follow the clip's movements,
+or **Character Replacement** to replace selected performers while keeping the
+clip's scene, camera and actions. Both edits use the first enabled video and at
+least one image. In this text-only node, describe them on separate lines starting
+with `Video 1:` and `Picture 1:`.
+
+The same selector appears under Ref2VA in Universal Writer, API Universal Writer,
+Qwen Rewriter and the Omni tab of Universal Rewriter, and under REF2AV in Prompt
+Rewriter Omni. Use **+ instr** on an image to identify the performer, for example
+"the dancer who hands over the scarf". Each mode produces one prompt following
+the [LightX2V editing guide](https://github.com/ModelTC/LightX2V/blob/main/.agents/skills/h3-video-edit/SKILL.md).
+Configure the video generator separately.
+
 ### MiniMax-H3 Universal Writer
 
 One node for a whole shot: the references, the order they are in, and the

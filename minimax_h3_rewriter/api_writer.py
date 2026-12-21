@@ -8,6 +8,7 @@ import time
 from dataclasses import replace
 
 from . import api_config, checks, guide_prompt, guides, library, memory, previews, snapshot, system_prompts
+from . import ref_edit
 from . import refmod_stack as stacks
 from .api_client import ApiClient, ApiError, prepare_payload, validate_job
 from .api_contract import ContractError, Generation, make_job, reference_manifest
@@ -163,6 +164,7 @@ class MiniMaxH3ApiUniversalWriter:
             "options": (OPTIONS_TYPE, {"tooltip": "Connect MiniMax-H3 API Writer Options to set generation and media-copy parameters. Connected options override the legacy settings retained by old workflows."}),
             "model": ("STRING", {"default": "", "tooltip": "Empty uses the profile default. An explicit model ID must be allowed locally by this connection profile. Refresh models reads /models; it does not load or switch server processes."}),
             stacks.INPUT: (stacks.TYPE, {"lazy": True, "tooltip": stacks.TOOLTIP}),
+            "edit_mode": ref_edit.input_spec(),
         }, "hidden": {"unique_id": "UNIQUE_ID"}}
 
     RETURN_TYPES = ("STRING",) * len(TEXT_OUTPUTS) + (SLOTS_TYPE,)
@@ -195,7 +197,7 @@ class MiniMaxH3ApiUniversalWriter:
                 repeat_last=False, library_pick="", media_mode="native", reference_descriptions="{}",
                 video_max_frames=8, video_sample_seconds=1.0, video_max_seconds=15.0, batch_video_fps=24.0,
                 audio_max_seconds=30.0, audio_sample_rate=16000, bypass=False, options=None, model="",
-                refmod_stack=None, **references):
+                refmod_stack=None, edit_mode=ref_edit.STANDARD, **references):
         if task not in guide_prompt.ALL_MODES:
             raise ContractError("Unknown H3 task.")
         if any(name not in {f"ref_{index}" for index in range(MAX_REFERENCES)} for name in references):
@@ -238,6 +240,7 @@ class MiniMaxH3ApiUniversalWriter:
                  "system_prompt_file": settings.system_prompt_file,
                  "validation": validation, "response_format": response_format,
                  "image_max_side": image_max_side, "max_tokens": max_tokens, "media_mode": media_mode,
+                 "edit_mode": edit_mode,
                  "input_digest": hashlib.sha256(str((prompt, system_prompt, reference_layout,
                                                       reference_instructions, reference_descriptions,
                                                       stacks.id_signature(supplied))).encode("utf-8", "replace")).hexdigest()}
@@ -257,6 +260,7 @@ class MiniMaxH3ApiUniversalWriter:
             raise ContractError("Invalid API seed.")
         if not isinstance(system_prompt, str) or not isinstance(prompt, str) or not prompt.strip():
             raise ContractError("The system prompt must be text and the original prompt must not be empty.")
+        edit = ref_edit.instructions(task, edit_mode, (one.spec.role for one in assets), unique_id)
         system_prompt = system_prompts.resolve(system_prompt, settings.system_prompt_file, unique_id)
         if type(auto_download_guide) is not bool or type(repair_once) is not bool:
             raise ContractError("Invalid API writer options.")
@@ -291,6 +295,8 @@ class MiniMaxH3ApiUniversalWriter:
             if not system_prompt.strip():
                 guide = guides.text(guide_prompt.GUIDE_FOR_MODE[task], auto_download_guide, progress)
                 job = replace(job, system_prompt=guide_prompt.system_prompt(guide, task, duration))
+            if edit:
+                job = replace(job, system_prompt=ref_edit.extend(job.system_prompt, edit))
             progress.text("Writing through the selected API profile", force=True)
             written = await write_async(job, client, repair_once=repair_once, cancelled=_cancelled)
         except ApiError as error:

@@ -57,6 +57,7 @@ import logging
 from comfy_api.latest import io
 
 from . import aspect, library, memory, snapshot, writer_8b, writer_omni
+from . import ref_edit
 from . import refmod_stack as stacks
 from .checks import KIND_TAG
 from .constants import (
@@ -529,6 +530,7 @@ class MiniMaxH3UniversalRewriter(io.ComfyNode):
                 io.String.Input("reference_layout", default="{}", optional=True),
                 io.String.Input("reference_instructions", default="{}", optional=True),
                 stacks.input_socket(),
+                ref_edit.input_socket(),
             ],
             outputs=[
                 io.String.Output(display_name="rewritten_prompt"),
@@ -607,6 +609,7 @@ class MiniMaxH3UniversalRewriter(io.ComfyNode):
         reference_layout="{}",
         reference_instructions="{}",
         refmod_stack=None,
+        edit_mode=ref_edit.STANDARD,
     ) -> io.NodeOutput:
         given = dict(locals())
         progress = NodeProgress(cls.hidden.unique_id)
@@ -695,6 +698,7 @@ class MiniMaxH3UniversalRewriter(io.ComfyNode):
         if lora == LORA_OMNI:
             refs = combined if combined is not None else omni_references(task, connected, sound)
             if combined is not None:
+                prompt = writer_omni.edit_request(prompt, task, edit_mode, refs, progress.node_id)
                 writer_omni.refuse_unseen(refs, progress.node_id)
             turn = writer_omni.with_sounds(
                 refs, task, progress.node_id

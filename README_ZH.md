@@ -855,6 +855,17 @@ Audio 1: voice-timbre reference for the woman — low, unhurried, slight rasp
 [MiniMax-H3 Reference Caption](#minimax-h3-reference-caption-参考素材描述)
 直接从素材本身替你写出这几行。
 
+**Ref2VA 编辑模式。** **Standard** 沿用常规提示词写法。**Motion Transfer**
+保留图片中的人物和场景，按视频中的动作和节奏编写提示词。**Character Replacement**
+替换指定人物，保留视频的场景、运镜和表演。两种编辑模式都使用第一个启用的视频和至少一张图片。
+在这个纯文本节点的 `reference_assets` 中，分别用以 `Video 1:` 和 `Picture 1:` 开头的两行描述素材。
+
+Universal Writer、API Universal Writer、Qwen Rewriter 和 Universal Rewriter 的 Omni
+选项卡在选择 Ref2VA 后也会显示这个切换栏。Prompt Rewriter Omni 中对应的任务是 REF2AV。
+点击图片缩略图上的 **+ instr** 可以指定要替换的人物，例如“递出围巾的舞者”。
+节点按照 [LightX2V 编辑指南](https://github.com/ModelTC/LightX2V/blob/main/.agents/skills/h3-video-edit/SKILL.md)
+输出一条完整的提示词。视频生成器需要单独配置。
+
 ### MiniMax-H3 Universal Writer 通用写作节点
 
 另有独立的 [API Universal Writer](docs/api_writer.md)，可通过已运行的本地 LLM

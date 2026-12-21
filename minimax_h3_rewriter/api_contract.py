@@ -14,7 +14,6 @@ from collections import Counter
 from dataclasses import asdict, dataclass, field
 
 from . import checks, guide_prompt
-from .references import turn_order
 
 VERSION = 1
 ROLES = {"Picture": "image", "Subject": "image", "Video": "video", "Audio": "audio"}
@@ -161,6 +160,9 @@ class ManifestEntry:
 
 
 def reference_manifest(task: str, references: tuple[ReferenceSpec, ...]) -> tuple[ManifestEntry, ...]:
+    # references imports RefMod preview storage, which depends on this contract.
+    from .references import turn_order
+
     if task == "T2VA":
         return ()
     counts: Counter = Counter()

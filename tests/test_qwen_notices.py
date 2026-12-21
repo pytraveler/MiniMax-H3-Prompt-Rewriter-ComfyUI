@@ -178,10 +178,11 @@ def test_bypass_does_not_add_a_required_audio_description(node_boundary, monkeyp
     assert notices == []
 
 
-def test_ref2va_bypass_passes_original_prompt_when_all_references_are_disabled(node_boundary, monkeypatch):
+@pytest.mark.parametrize("mode", ["Standard", "Motion Transfer"])
+def test_ref2va_bypass_passes_original_prompt_when_all_references_are_disabled(node_boundary, monkeypatch, mode):
     notices, _progress = node_boundary
     monkeypatch.setattr(qwen_prompt, "prepare", forbid_work)
-    result = call_node(bypass=True, reference_layout='{"off":["ref_0"]}')
+    result = call_node(bypass=True, reference_layout='{"off":["ref_0"]}', edit_mode=mode)
     assert result[0] == "Use this sound."
     assert result[-5] == "[]"
     assert json.loads(result[-2])["generations"] == 0
@@ -200,12 +201,27 @@ def test_ref2va_without_active_references_names_the_input_controls(node_boundary
     assert (message, True) in progress
 
 
-def test_repeat_keeps_its_existing_no_media_work_path(node_boundary, monkeypatch):
+@pytest.mark.parametrize("off", ["ref_0", "ref_1"])
+def test_edit_requires_both_enabled_roles_before_media_work(node_boundary, monkeypatch, off):
+    from minimax_h3_rewriter import progress
+
+    notices = []
+    monkeypatch.setattr(progress, "announce", lambda node, findings, kind: notices.append((node, findings, kind)))
+    monkeypatch.setattr(qwen_prompt, "prepare", forbid_work)
+    with pytest.raises(ValueError, match="Character Replacement.*video.*image") as error:
+        call_node(edit_mode="Character Replacement", ref_0=UnreadVideo(),
+                  ref_1=SimpleNamespace(shape=(1, 64, 64, 3)),
+                  reference_layout=json.dumps({"off": [off]}))
+    assert notices == [("notice-test", [("warn", str(error.value))], "refusal")]
+
+
+@pytest.mark.parametrize("mode", ["Standard", "Character Replacement"])
+def test_repeat_keeps_its_existing_no_media_work_path(node_boundary, monkeypatch, mode):
     notices, _progress = node_boundary
     monkeypatch.setattr(qwen_prompt, "prepare", forbid_work)
     monkeypatch.setattr(qwen_node.memory, "repeat", lambda *_args, **_kwargs: ("An already kept prompt.",))
     monkeypatch.setattr(qwen_node.resident, "settle", lambda *_args: None)
-    result = call_node(repeat_last=True)
+    result = call_node(repeat_last=True, edit_mode=mode)
     assert result[0] == "An already kept prompt."
     assert json.loads(result[-2])["generations"] == 0
     assert notices == []

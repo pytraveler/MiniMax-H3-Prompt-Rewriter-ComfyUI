@@ -1,4 +1,5 @@
 import { app } from "../../scripts/app.js";
+import { editHint, installTaskRows } from "./ref_edit.js";
 import { STACK, stackAvailable, stackConnected, stackSlots } from "./refmod_stack.js";
 import { previewFor, releasePreviews } from "./reference_previews.js";
 import { addSlotSwitches } from "./slot_switches.js";
@@ -52,7 +53,6 @@ const HINT_GAP = 3;
 const HINT =
     "drag to reorder - that order numbers the labels - click a square to switch it off - a clip's label: its sound";
 
-const TASKS_H = 26;
 
 const DRAG_SLOP = 6;
 
@@ -278,6 +278,7 @@ function buildChip(node, entry) {
         }));
     }
     chip.addEventListener("pointerdown", (event) => beginGesture(node, chip, role, entry, event));
+    editHint(node, entry, chip);
     return chip;
 }
 
@@ -351,6 +352,7 @@ function redraw(node) {
     if (!node[STATE]) return;
     renderStrip(node);
     renderTasks(node);
+    node[STATE].renderModes?.();
     renderRatios(node, node[STATE].ratios, RESOLUTION);
     renderDuration(node);
     node.setDirtyCanvas?.(true, true);
@@ -380,7 +382,7 @@ function build(node) {
     showWidget(node, INSTRUCTIONS, false);
 
     replaceWithDom(node, LAYOUT, "minimaxh3_omni_references", references, () => stripHeight(node));
-    replaceWithDom(node, TASK, "minimaxh3_omni_task", tasks, () => TASKS_H);
+    node[STATE].renderModes = installTaskRows(node, "minimaxh3_omni_task", tasks);
     replaceWithDom(node, RESOLUTION, "minimaxh3_omni_ratio", ratios, () => ratiosHeight(node, RESOLUTION));
 
     redraw(node);

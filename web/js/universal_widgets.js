@@ -1,4 +1,5 @@
 import { app } from "../../scripts/app.js";
+import { editHint, installTaskRows } from "./ref_edit.js";
 import { STACK, stackAvailable, stackConnected, stackSlots } from "./refmod_stack.js";
 import { applyDurationCeiling } from "./duration_limit.js";
 import { previewFor, releasePreviews } from "./reference_previews.js";
@@ -55,7 +56,6 @@ const HINT_IMAGES =
 const HINT_PLAIN =
     "drag to reorder - click a square below its label to switch it off - 'instr' asks, right-click clears";
 
-const TASKS_H = 26;
 
 const DRAG_SLOP = 6;
 
@@ -300,6 +300,7 @@ function buildChip(node, entry) {
         `\nDrag to reorder, ${relabel}click below the label to switch it off.`;
 
     chip.addEventListener("pointerdown", (event) => beginGesture(node, chip, role, entry, event));
+    editHint(node, entry, chip);
     return chip;
 }
 
@@ -356,6 +357,7 @@ function redraw(node) {
     if (!node[STATE]) return;
     renderStrip(node);
     renderTasks(node);
+    node[STATE].renderModes?.();
     renderRatios(node, node[STATE].ratios, RESOLUTION);
     applyDurationCeiling(node);
     node.setDirtyCanvas?.(true, true);
@@ -385,7 +387,7 @@ function build(node) {
     onRefresh(node, () => redraw(node));
 
     replaceWithDom(node, LAYOUT, "minimaxh3_references", references, () => stripHeight(node));
-    replaceWithDom(node, TASK, "minimaxh3_task", tasks, () => TASKS_H);
+    node[STATE].renderModes = installTaskRows(node, "minimaxh3_task", tasks);
     replaceWithDom(node, RESOLUTION, "minimaxh3_ratio", ratios, () => ratiosHeight(node, RESOLUTION));
 
     redraw(node);

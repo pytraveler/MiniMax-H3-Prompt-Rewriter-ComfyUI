@@ -1,4 +1,5 @@
 import { app } from "../../scripts/app.js";
+import { editHint, installTaskRows } from "./ref_edit.js";
 import { STACK, stackAvailable, stackConnected } from "./refmod_stack.js";
 import { addDurationLimit, applyDurationCeiling } from "./duration_limit.js";
 import { entriesOf, layoutOf, toggleReference, editInstruction, startGesture, syncSlots } from "./api_writer_widgets.js";
@@ -70,11 +71,13 @@ function render(node) {
             role.appendChild(warning);
         }
         chip.addEventListener("pointerdown", (event) => startGesture(node, chip, role, entry, event, task === "Ref2VA"));
+        editHint(node, entry, chip);
         state.strip.appendChild(chip);
     }
     if (!entries.length) state.strip.textContent = stackConnected(node) ? "Run Ref2VA to load the RefMod Stack chips."
         : "Connect IMAGE, VIDEO, AUDIO or a decoded RefMod to ref_0.";
     const family = checkpointFamily(widgetNamed(node, "model")?.value);
+    state.renderModes?.();
     renderSegments(state.tasks, widgetValues(node, "task").map((name) => {
         const wanted = { I2VA: 1, L2VA: 1, FL2VA: 2 }[name];
         const regular = enabled.filter((entry) => !entry.stack);
@@ -138,7 +141,7 @@ function build(node) {
     for (const name of ["reference_instructions", "reference_descriptions", "library_pick"]) showWidget(node, name, false);
     replaceWithDom(node, "reference_layout", "minimaxh3_qwen_references", holder,
         () => stripHeight(node, node[STATE].count, 12, 3, MARGIN));
-    replaceWithDom(node, "task", "minimaxh3_qwen_task", tasks, () => 26);
+    node[STATE].renderModes = installTaskRows(node, "minimaxh3_qwen_task", tasks);
     replaceWithDom(node, "resolution", "minimaxh3_qwen_ratio", ratios, () => ratiosHeight(node, "resolution"));
     node.addDOMWidget("qwen_note", "minimaxh3_qwen_note", note, {
         serialize: false, hideOnZoom: false, getMinHeight: () => 42, getMaxHeight: () => 42,

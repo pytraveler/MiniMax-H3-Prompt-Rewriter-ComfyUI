@@ -1,4 +1,5 @@
 import { app } from "../../scripts/app.js";
+import { editHint, editing, installTaskRows } from "./ref_edit.js";
 import { STACK, stackAvailable, stackConnected, stackSlots, toggleStack } from "./refmod_stack.js";
 import { previewFor, releasePreviews } from "./reference_previews.js";
 import { chipElement, installStripStyle, instructionBand, numberEntries, readInstructions,
@@ -87,7 +88,6 @@ const HEARD_SLOTS = ["reference_video", "reference_audio"];
 const PREFIXES = ["first_", "last_", "reference_"];
 
 const TABS_H = 34;
-const TASKS_H = 26;
 
 const STATE = "__minimaxH3UniversalRewriter";
 
@@ -257,7 +257,8 @@ function stackLayout(node) {
 function renderStackStrip(node) {
     const state = node[STATE];
     const strip = state.strip;
-    const visible = currentTab(node) === LORA_OMNI && widgetNamed(node, TASK)?.value === REF_TASK && stackConnected(node);
+    const visible = currentTab(node) === LORA_OMNI && widgetNamed(node, TASK)?.value === REF_TASK
+        && (stackConnected(node) || editing(node));
     strip.hidden = !visible;
     state.stripVisible = visible;
     releasePreviews(strip);
@@ -268,7 +269,8 @@ function renderStackStrip(node) {
     const layout = stackLayout(node);
     const modSlots = stackSlots(node, layout.off);
     const regular = REFERENCE_SLOTS.filter((name) => node.inputs?.some((slot) => slot.name === name && slot.link != null))
-        .map((name) => ({ name, kind: name === "reference_video" ? "video" : name === "reference_audio" ? "audio" : "image",
+        .map((name) => ({ name, displayName: name.replace("reference_", "").replace("_frame", ""),
+            kind: name === "reference_video" ? "video" : name === "reference_audio" ? "audio" : "image",
             sound: isSoundOn(node, name), stackEnabled: isSlotEnabled(node, name) }));
     const byName = new Map([...regular, ...modSlots].map((one) => [one.name, one]));
     const order = [...new Set([...layout.order.filter((name) => byName.has(name)), ...byName.keys()])];
@@ -278,7 +280,8 @@ function renderStackStrip(node) {
         return { ...entry, role: roles[entry.kind], on: entry.stackEnabled && !layout.off.includes(name) };
     }), true);
     state.count = entries.length;
-    if (!entries.length) strip.textContent = "Run Ref2VA to load the RefMod Stack chips.";
+    if (!entries.length) strip.textContent = stackConnected(node)
+        ? "Run Ref2VA to load the RefMod Stack chips." : "Connect a frame and a reference video.";
     for (const entry of entries) {
         const { chip } = chipElement(entry, false, previewFor(node, entry.name, entry.kind));
         const band = instructionBand(entry.name, entry.role, {
@@ -287,6 +290,7 @@ function renderStackStrip(node) {
         });
         chip.append(band);
         chip.title = entry.detail || entry.name;
+        editHint(node, entry, chip);
         chip.draggable = true;
         chip.ondragstart = (event) => {
             state.dragged = entry.name;
@@ -323,6 +327,7 @@ function redraw(node) {
     renderStackStrip(node);
     renderTabs(node);
     renderTasks(node);
+    node[STATE].renderModes?.();
     renderRatios(node, node[STATE].ratios, RESOLUTION);
     node.setDirtyCanvas?.(true, true);
 }
@@ -349,7 +354,7 @@ function build(node) {
     }
     showWidget(node, INSTRUCTIONS, false);
     replaceWithDom(node, LORA, "minimaxh3_lora", tabs, () => TABS_H);
-    replaceWithDom(node, TASK, "minimaxh3_task", tasks, () => TASKS_H);
+    node[STATE].renderModes = installTaskRows(node, "minimaxh3_task", tasks);
     replaceWithDom(node, RESOLUTION, "minimaxh3_ratio", ratios, () => ratiosHeight(node, RESOLUTION));
 
     redraw(node);
@@ -361,8 +366,8 @@ function restoreWidgetValues(node, info) {
     const legacy = LORAS.includes(values[0]) && typeof values[1] === "string"
         && (values[1] === REF_TASK || Object.hasOwn(FRAME_FOR_TASK, values[1]));
     const order = !legacy && (info.properties?.[STRIP_FIRST] || LORAS.includes(values[1]))
-        ? [LAYOUT, ...LEGACY_WIDGET_ORDER, INSTRUCTIONS]
-        : [...LEGACY_WIDGET_ORDER, LAYOUT, INSTRUCTIONS];
+        ? [LAYOUT, ...LEGACY_WIDGET_ORDER, INSTRUCTIONS, "edit_mode"]
+        : [...LEGACY_WIDGET_ORDER, LAYOUT, INSTRUCTIONS, "edit_mode"];
     const saved = new Map(values.slice(0, order.length).map((value, index) => [order[index], value]));
     const named = info.widgets_values_named;
     if (named && typeof named === "object" && !LORAS.includes(named[LAYOUT])) {
