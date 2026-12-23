@@ -29,6 +29,7 @@ const NODES = [
     "MiniMaxH3GuidedWriterRef",
     "MiniMaxH3UniversalWriter",
     "MiniMaxH3ApiUniversalWriter",
+    "MiniMaxH3MultiClipWriter",
     "MiniMaxH3UniversalRewriter",
     "MiniMaxH3QwenRewriter",
     "MiniMaxH3PH3Writer",
@@ -1028,11 +1029,11 @@ function addButtons(nodeType) {
                 tooltip: SAVE_TOOLTIP,
                 onClick: (button) => openSave(node, button),
             },
-            {
+            ...(node.type === "MiniMaxH3MultiClipWriter" ? [] : [{
                 label: EDIT_LABEL,
                 tooltip: EDIT_TOOLTIP,
                 onClick: (button) => editLastPrompt(node, button),
-            },
+            }]),
         ]);
 
         const { widget: browse, buttons } = buttonRow(this, "mmx_library", [

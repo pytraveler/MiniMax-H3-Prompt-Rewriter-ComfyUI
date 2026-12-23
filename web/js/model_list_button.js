@@ -5,6 +5,7 @@ import { ask, confirmed, element, footNote, frame, mayClose, warned } from "./mm
 
 const NODE_SECTIONS = {
     MiniMaxH3QwenRewriter: [["model", "qwen_rewriters"]],
+    MiniMaxH3MultiClipWriter: [["writer_model", "writers"], ["caption_model", "captioners"]],
     MiniMaxH3ImagePromptWriter: [["writer_model", "writers"], ["caption_model", "captioners"]],
     MiniMaxH3PromptRewriter: [["model", "models"]],
     MiniMaxH3PromptWriter8B: [["model", "models_8b"]],
@@ -196,7 +197,7 @@ function applyNodeChoices(item, only) {
         const combo = widgetNamed(item, widget);
         if (!list || !combo?.options || combo.type !== "combo") continue;
         const { values, details } = list;
-        const placeholder = item.type === "MiniMaxH3ImagePromptWriter" ? combo.options.values?.[0] : null;
+        const placeholder = ["MiniMaxH3ImagePromptWriter", "MiniMaxH3MultiClipWriter"].includes(item.type) ? combo.options.values?.[0] : null;
         combo.options.getOptionLabel = (value) => optionLabel(value, Object.hasOwn(details, value) ? details[value] : null);
         combo.options.values = placeholder ? [placeholder, ...values] : [...values];
         touched = true;

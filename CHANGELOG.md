@@ -6,6 +6,15 @@ The version in `pyproject.toml`, the git tag and the release on GitHub always sa
 the same thing; the release workflow refuses a tag that disagrees with
 `pyproject.toml`, or one that neither changelog has a section for.
 
+## 0.40.0 - 2026-12-24
+
+### Added
+
+- MiniMax-H3 MultiClip Writer plans a story and writes connected H3 prompts with a local GGUF or API profile. Use the storyboard editor to adjust prompts and timing or regenerate one clip.
+- Export text to LongMedia Planner, including the legacy 0.4.40 format. The optional MiniMax-H3 LongMedia Plan node passes durations to Cameras or Setup. Generic MultiClip produces readable sections.
+- LightX2V Windows samples Video 1 at each interval and exports an ordered JSON array for Ref2VA edits, including Motion Transfer and Character Replacement.
+- Example 13, Edit a storyboard, runs without model weights, an API key or LongMedia.
+
 ## 0.39.0 - 2026-12-22
 
 ### Added

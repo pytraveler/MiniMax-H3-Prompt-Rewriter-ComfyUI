@@ -52,6 +52,12 @@ jobs:
           assert not set(qwen_nodes).intersection(set(NODE_CLASS_MAPPINGS) | set(api_nodes))
           NODE_CLASS_MAPPINGS = {**NODE_CLASS_MAPPINGS, **api_nodes, **qwen_nodes}
           NODE_DISPLAY_NAME_MAPPINGS = {**NODE_DISPLAY_NAME_MAPPINGS, **api_names, **qwen_names}
+          from minimax_h3_rewriter.multiclip_node import NODE_CLASS_MAPPINGS as multi_nodes
+          from minimax_h3_rewriter.multiclip_node import NODE_DISPLAY_NAME_MAPPINGS as multi_names
+          assert "MiniMaxH3MultiClipWriter" in multi_nodes
+          assert not set(multi_nodes).intersection(NODE_CLASS_MAPPINGS)
+          NODE_CLASS_MAPPINGS.update(multi_nodes)
+          NODE_DISPLAY_NAME_MAPPINGS.update(multi_names)
           assert NODE_CLASS_MAPPINGS, "NODE_CLASS_MAPPINGS is empty"
           unnamed = sorted(set(NODE_CLASS_MAPPINGS) - set(NODE_DISPLAY_NAME_MAPPINGS))
           assert not unnamed, f"no display name for {unnamed}"

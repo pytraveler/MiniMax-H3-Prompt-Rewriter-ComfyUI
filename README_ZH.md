@@ -66,6 +66,7 @@
 | LoRA Rewriter Omni | Qwen2.5-Omni-7B + LoRA | 图像；GGUF 路径还可处理视频和音频 | T2VA, I2VA, FL2VA, L2VA, Ref2VA |
 | [Qwen Rewriter](docs/qwen_rewriter_ZH.md) | 完整 LightX2V Qwen3.5 9B / Qwen3.8 27B，SFT 或 GGUF | 直接读取图像和采样视频帧；声音使用文字描述 | FL2VA 检查点：T2VA, I2VA, FL2VA, L2VA；Ref2VA 检查点：Ref2VA |
 | 按指南写作的节点 | 本地指令跟随 GGUF 模型 | 由素材描述模型提供文字 | T2VA, I2VA, FL2VA, L2VA, Ref2VA |
+| [MultiClip Writer](#minimax-h3-multiclip-writer) | 本地 GGUF 或 API | 共用角色、图像、视频采样帧、音频与 RefMod | 连续片段或 LightX2V 编辑窗口 |
 | [API Universal Writer](docs/api_writer.md) | 已配置的本地服务器或远程服务 | 按模型/服务器能力提供图像、采样视频和音频，也可使用描述模式 | T2VA, I2VA, FL2VA, L2VA, Ref2VA |
 
 三个 LoRA 版本也可以通过 [Universal Rewriter](#minimax-h3-universal-rewriter-通用重写器)
@@ -97,6 +98,7 @@
   - [MiniMax-H3 Rewriter Options 重写器选项](#minimax-h3-rewriter-options-重写器选项)
   - [MiniMax-H3 Prompt Writer (T2VA/I2VA/FL2VA/L2VA) 提示词写作节点](#minimax-h3-prompt-writer-t2vai2vafl2val2va-提示词写作节点)
   - [MiniMax-H3 Prompt Writer (Ref2VA) 提示词写作节点](#minimax-h3-prompt-writer-ref2va-提示词写作节点)
+  - [MiniMax-H3 MultiClip Writer](#minimax-h3-multiclip-writer)
   - [MiniMax-H3 Universal Writer 通用写作节点](#minimax-h3-universal-writer-通用写作节点)
   - [MiniMax-H3 Image Prompt Writer](#minimax-h3-image-prompt-writer)
   - [P-H3 Prompt Writer (图像)](#p-h3-prompt-writer-图像)
@@ -865,6 +867,26 @@ Universal Writer、API Universal Writer、Qwen Rewriter 和 Universal Rewriter �
 点击图片缩略图上的 **+ instr** 可以指定要替换的人物，例如“递出围巾的舞者”。
 节点按照 [LightX2V 编辑指南](https://github.com/ModelTC/LightX2V/blob/main/.agents/skills/h3-video-edit/SKILL.md)
 输出一条完整的提示词。视频生成器需要单独配置。
+
+### MiniMax-H3 MultiClip Writer
+
+先打开 **13 - Edit a storyboard** 示例。无需加载模型即可运行。点击 **Edit storyboard**，修改提示词或时长，选择 **Use edited on run** 后运行工作流。编辑内容会保存在工作流中。运行后保存最后一次提示词即可将结果加入提示词库。
+
+![MultiClip Writer 及其输出](docs/multiclip_writer.png)
+
+**Generate** 先规划角色、场景和情节，再根据上一段的内容为每段编写完整的 H3 提示词。设置总时长和 2 到 16 个片段，初始时长按每秒 24 帧均分。**Regenerate this clip on run** 结合前后情节仅重写选中的片段。只改 Action 时，已有提示词会保留到重新生成时。
+
+拖动 **Edit storyboard** 窗口的边缘或四角即可调整大小。点击右上角的方框可铺满浏览器标签页或恢复原来的大小。浏览器会记住你的选择。
+
+![编辑情节、提示词和片段时长](docs/multiclip_storyboard.png)
+
+- **Local GGUF** 使用 `writer_model` 处理文本或描述，使用带投影器的视觉模型 `caption_model` 读取图片或视频采样帧。通过 **+ instr** 填写声音描述。将 Rewriter Options 连接到 `local_options`。
+- **API Writer** 使用选定的配置和模型。将 API Writer Options 连接到 `options`。大纲需要文本输出。每次请求都会将指令、需求及相关参考素材或描述发送给提供商。**大纲一次，每个片段再请求一次**。可选的自动修复可能为每段额外请求一次。`report` 包含请求数、帧范围和检查结果。
+- 自定义系统提示词或文件会替换片段写作指南。大纲仍采用 JSON 格式。使用 RefMod、Motion Transfer 或 Character Replacement 时选择 **Ref2VA**。第一个启用的 Video 驱动动作，可连接 VIDEO 或标为 Video 的图像批次。其余素材保留各自的角色。
+- **LongMedia Planner** 将 `global_prompt` 和 `multiclip_prompt` 接到 [Planner](https://github.com/vizart-vj/ComfyUI-MiniMax-H3-LongMedia) 的同名输入，打开 Auto Import Prompt 并核对卡片数量。Planner 保留已有时长和种子。旧版标题格式请选择 **LongMedia 0.4.40**。启用 `external_cameras` 可要求模型将镜头控制交给 Cameras。
+- 如需传递时长，将 `storyboard` 接到 **MiniMax-H3 LongMedia Plan**，再将 `clip_plan` 接到 Cameras 或 Setup。安装 LongMedia 后才会出现此节点。帧对齐和拼接由 LongMedia 负责。**Generic MultiClip** 输出带片段标题的文本。
+- **LightX2V Windows** 从 Video 1 获取时长，最长 600 秒。按照 [LightX2V 的规则](https://github.com/ModelTC/LightX2V/blob/main/.agents/skills/h3-video-edit/SKILL.md#write-across-five-frame-overlaps)，剩余帧数超过 141 时使用 124 帧窗口，每次前进 119 帧。`window_prompts` 是包含完整提示词 JSON 数组的字符串。传入运行器之前请解析为数组。窗口时长固定。native 模式对每个区间分别采样，descriptions 模式使用你对整段视频的文字描述。
+- **repeat_last** 返回库中选定的分镜或上次结果。如果没有保存的内容，将执行当前操作。**bypass** 将原文传给 `storyboard` 和 `multiclip_prompt`。LongMedia Plan 需要有效的分镜数据。
 
 ### MiniMax-H3 Universal Writer 通用写作节点
 

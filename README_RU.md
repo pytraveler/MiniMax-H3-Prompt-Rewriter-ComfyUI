@@ -62,6 +62,7 @@
 | LoRA Rewriter Omni | Qwen2.5-Omni-7B + LoRA | Изображения; на пути GGUF также видео и аудио | T2VA, I2VA, FL2VA, L2VA, Ref2VA |
 | [Qwen Rewriter](docs/qwen_rewriter_RU.md) | Полные LightX2V Qwen3.5 9B / Qwen3.8 27B, SFT или GGUF | Сама читает изображения и выборку видеокадров; звук задаётся текстовым описанием | FL2VA-чекпойнт: T2VA, I2VA, FL2VA, L2VA; Ref2VA-чекпойнт: Ref2VA |
 | Писатели по гайду | Локальная GGUF, умеющая следовать инструкциям | Описания медиа от капшенеров | T2VA, I2VA, FL2VA, L2VA, Ref2VA |
+| [MultiClip Writer](#minimax-h3-multiclip-writer) | Локальная GGUF или API | Общие персонажи, изображения, выборка видеокадров, звук и RefMod | Связанные клипы или окна редактирования LightX2V |
 | [API Universal Writer](docs/api_writer_RU.md) | Настроенный локальный сервер или удалённый провайдер | Изображения, выборка видеокадров и аудио по возможностям модели/сервера; есть режим описаний | T2VA, I2VA, FL2VA, L2VA, Ref2VA |
 
 Все три LoRA-варианта доступны и в [Universal Rewriter](#minimax-h3-universal-rewriter):
@@ -93,6 +94,7 @@
   - [MiniMax-H3 Rewriter Options](#minimax-h3-rewriter-options)
   - [MiniMax-H3 Prompt Writer (T2VA/I2VA/FL2VA/L2VA)](#minimax-h3-prompt-writer-t2vai2vafl2val2va)
   - [MiniMax-H3 Prompt Writer (Ref2VA)](#minimax-h3-prompt-writer-ref2va)
+  - [MiniMax-H3 MultiClip Writer](#minimax-h3-multiclip-writer)
   - [MiniMax-H3 Universal Writer](#minimax-h3-universal-writer)
   - [MiniMax-H3 Image Prompt Writer](#minimax-h3-image-prompt-writer)
   - [P-H3 Prompt Writer (изображения)](#p-h3-prompt-writer-изображения)
@@ -968,6 +970,26 @@ Qwen Rewriter и на вкладке Omni в Universal Rewriter. В Prompt Rewri
 например «танцовщицу, которая передаёт шарф». На выходе один промт по
 [гайду LightX2V](https://github.com/ModelTC/LightX2V/blob/main/.agents/skills/h3-video-edit/SKILL.md).
 Сам видеогенератор настраивается отдельно.
+
+### MiniMax-H3 MultiClip Writer
+
+Начни с примера **13 - Edit a storyboard**. Он работает без модели. Открой **Edit storyboard**, измени промт или длительность, нажми **Use edited on run** и запусти workflow. Правки сохраняются в workflow. Чтобы добавить результат в библиотеку, после запуска сохрани последний промт.
+
+![MultiClip Writer и выходы ноды](docs/multiclip_writer.png)
+
+В режиме **Generate** модель сначала планирует персонажей, обстановку и действия, затем пишет полный H3-промт для каждого отрезка с учётом предыдущего клипа. Укажи общую длительность и от 2 до 16 клипов. Изначально время делится поровну с точностью до кадра при 24 кадрах/с. **Regenerate this clip on run** переписывает одну карточку с учётом соседних. Если изменить только поле Action, готовый промт останется прежним до перегенерации.
+
+Потяни за край или угол окна **Edit storyboard**, чтобы изменить его размер. Кнопка в правом верхнем углу разворачивает окно на всю вкладку и возвращает прежний размер. Браузер запоминает твой выбор.
+
+![Редактор действий, промтов и длительности клипов](docs/multiclip_storyboard.png)
+
+- В **Local GGUF** выбери `writer_model` для текста или описаний, а для изображений и видеокадров — зрительную `caption_model` с проектором. Опиши звук через **+ instr**. Подключи Rewriter Options к `local_options`.
+- В **API Writer** выбери профиль и модель. К входу `options` подключи API Writer Options. Для плана нужен текстовый ответ. При каждом запросе провайдер получит инструкции, запрос и используемые референсы или описания. Учитывай стоимость **одного запроса на план и ещё одного на каждый клип**. Автоматическое исправление может добавить по одному запросу на клип. В `report` есть счётчик, границы кадров и замечания.
+- Свой системный промт или файл заменяет гайд для отдельных клипов. План сохраняет формат JSON. Для RefMod, Motion Transfer и Character Replacement выбери **Ref2VA**. Движение задаёт первый включённый Video. Подойдёт VIDEO или батч картинок с меткой Video. Остальные референсы сохраняют свои роли.
+- В режиме **LongMedia Planner** соедини `global_prompt` и `multiclip_prompt` с одноимёнными входами [Planner](https://github.com/vizart-vj/ComfyUI-MiniMax-H3-LongMedia). Включи Auto Import Prompt и проверь число карточек. Planner сохраняет заданные длительности и seed. Для старого формата заголовков выбери **LongMedia 0.4.40**. Флаг `external_cameras` просит модель оставить управление камерой ноде Cameras.
+- Для передачи длительностей подключи `storyboard` к **MiniMax-H3 LongMedia Plan**, а выход `clip_plan` — к Cameras или Setup. Нода появляется при установленном LongMedia. Выравниванием кадров и склейкой занимается LongMedia. **Generic MultiClip** выводит текст с заголовками клипов.
+- **LightX2V Windows** берёт время из Video 1 (до 600 с). По [правилам LightX2V](https://github.com/ModelTC/LightX2V/blob/main/.agents/skills/h3-video-edit/SKILL.md#write-across-five-frame-overlaps) окно в 124 кадра сдвигается на 119 кадров, пока остаётся больше 141 кадра. На выходе `window_prompts` — строка с JSON-массивом готовых промтов. Для передачи в раннер разбери её как массив. Длительности окон фиксированы. В native модель получает выборку из каждого интервала, в descriptions опирается на твоё описание всего ролика.
+- **repeat_last** возвращает раскадровку из библиотеки или последний результат. Если ничего не сохранено, выполнится текущее действие. **bypass** передаёт исходный текст в `storyboard` и `multiclip_prompt`. Для LongMedia Plan нужна корректная раскадровка.
 
 ### MiniMax-H3 Universal Writer
 

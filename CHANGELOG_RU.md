@@ -6,6 +6,15 @@
 workflow релиза отклонит тег, который расходится с `pyproject.toml`, и тег, для
 которого нет раздела ни в одном из двух changelog'ов.
 
+## 0.40.0 - 2026-12-24
+
+### Добавлено
+
+- MiniMax-H3 MultiClip Writer планирует сюжет и пишет связанные H3-промты через локальную GGUF или API. В редакторе раскадровки можно менять промты и длительности или перегенерировать один клип.
+- Экспорт текста в LongMedia Planner, включая формат 0.4.40. При установленном LongMedia нода MiniMax-H3 LongMedia Plan передает длительности в Cameras или Setup. Generic MultiClip выводит текст с заголовками.
+- LightX2V Windows берет кадры Video 1 для каждого окна и выдает JSON-массив промтов для Ref2VA, в том числе Motion Transfer и Character Replacement.
+- Пример 13, Edit a storyboard, работает без весов моделей, API-ключа и LongMedia.
+
 ## 0.39.0 - 2026-12-22
 
 ### Добавлено

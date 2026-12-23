@@ -8,6 +8,7 @@ const WRITERS = [
     "MiniMaxH3GuidedWriterRef",
     "MiniMaxH3UniversalWriter",
     "MiniMaxH3ApiUniversalWriter",
+    "MiniMaxH3MultiClipWriter",
     "MiniMaxH3UniversalRewriter",
     "MiniMaxH3QwenRewriter",
     "MiniMaxH3PH3Writer",

@@ -1,4 +1,29 @@
 {
+  "MiniMaxH3MultiClipWriter": {
+    "display_name": "MiniMax-H3 MultiClip Writer",
+    "description": "Планирует сюжет и пишет отдельный промт для каждого клипа. В режиме Generate к одному запросу на план добавляется по запросу на каждый клип и, при включенном исправлении, до одного повтора на клип.",
+    "inputs": {
+      "target": {
+        "tooltip": "Planner принимает JSON, версия 0.4.40 - заголовки clip_N. В режиме LightX2V время задает Video 1."
+      },
+      "action": {
+        "tooltip": "Редактор раскадровки позволяет применить правки или переписать один клип при следующем запуске."
+      },
+      "external_cameras": {
+        "tooltip": "Попросить модель оставить управление камерой ноде LongMedia Cameras."
+      },
+      "backend": {
+        "tooltip": "Выбери локальную GGUF или настроенное API-подключение."
+      },
+      "board": {
+        "tooltip": "Раскадровка в формате JSON для экспорта или перегенерации."
+      }
+    }
+  },
+  "MiniMaxH3LongMediaPlan": {
+    "display_name": "MiniMax-H3 LongMedia Plan",
+    "description": "Передает промты и длительности из раскадровки в LongMedia Cameras или Setup."
+  },
   "MiniMaxH3ImagePromptWriter": {
     "display_name": "MiniMax-H3 Image: расширение промптов",
     "description": "Составляет подробные промпты для MiniMax-H3-Image. Без картинок пишет промпт по тексту, с картинками составляет инструкцию для редактирования. Поддерживает Local CLIP, Local GGUF, MiniMax Context IR и API Writer.",

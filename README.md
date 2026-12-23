@@ -61,6 +61,7 @@ Choose a node family for your model and references:
 | LoRA Rewriter Omni | Qwen2.5-Omni-7B + LoRA | Images; video and audio on the GGUF path | T2VA, I2VA, FL2VA, L2VA, Ref2VA |
 | [Qwen Rewriter](docs/qwen_rewriter.md) | Full LightX2V Qwen3.5 9B / Qwen3.8 27B, SFT or GGUF | Reads images and sampled video frames; sound uses text descriptions | FL2VA checkpoint: T2VA, I2VA, FL2VA, L2VA; Ref2VA checkpoint: Ref2VA |
 | Guide-based writers | Local instruction-following GGUF | Media descriptions from captioners | T2VA, I2VA, FL2VA, L2VA, Ref2VA |
+| [MultiClip Writer](#minimax-h3-multiclip-writer) | Local GGUF or API | Shared cast, images, sampled video, audio and RefMods | Connected clips or LightX2V editing windows |
 | [API Universal Writer](docs/api_writer.md) | Configured local server or remote provider | Images, sampled video and audio according to model/server capabilities; descriptions mode is also available | T2VA, I2VA, FL2VA, L2VA, Ref2VA |
 
 The three LoRA variants are also available in [Universal Rewriter](#minimax-h3-universal-rewriter),
@@ -92,6 +93,7 @@ If your card has 8 GB, skip to [the writer nodes](#minimax-h3-prompt-writer-t2va
   - [MiniMax-H3 Rewriter Options](#minimax-h3-rewriter-options)
   - [MiniMax-H3 Prompt Writer (T2VA/I2VA/FL2VA/L2VA)](#minimax-h3-prompt-writer-t2vai2vafl2val2va)
   - [MiniMax-H3 Prompt Writer (Ref2VA)](#minimax-h3-prompt-writer-ref2va)
+  - [MiniMax-H3 MultiClip Writer](#minimax-h3-multiclip-writer)
   - [MiniMax-H3 Universal Writer](#minimax-h3-universal-writer)
   - [MiniMax-H3 Image Prompt Writer](#minimax-h3-image-prompt-writer)
   - [P-H3 Prompt Writer (images)](#p-h3-prompt-writer-images)
@@ -977,6 +979,26 @@ Rewriter Omni. Use **+ instr** on an image to identify the performer, for exampl
 "the dancer who hands over the scarf". Each mode produces one prompt following
 the [LightX2V editing guide](https://github.com/ModelTC/LightX2V/blob/main/.agents/skills/h3-video-edit/SKILL.md).
 Configure the video generator separately.
+
+### MiniMax-H3 MultiClip Writer
+
+Start with **13 - Edit a storyboard**. It runs without a model. Open **Edit storyboard**, change a prompt or its duration, choose **Use edited on run**, then run the workflow. The edits are stored in the workflow. To keep the result in the prompt library, save the last prompt after running.
+
+![MultiClip Writer and output sockets](docs/multiclip_writer.png)
+
+**Generate** plans shared characters, setting and action beats, then writes a complete H3 prompt for each interval using the preceding clip for continuity. Choose total seconds and 2-16 clips. The initial split is even at 24 fps. **Regenerate this clip on run** rewrites just the selected card from its action and surrounding context. Editing an action alone leaves the finished prompt unchanged until you regenerate it.
+
+Drag any edge or corner to resize **Edit storyboard**. Click the square in the top right to fill the browser tab or restore the previous size. The browser remembers your choice.
+
+![Edit actions, prompts and timing in the storyboard](docs/multiclip_storyboard.png)
+
+- **Local GGUF** uses `writer_model` for text or descriptions and a vision `caption_model` with its projector for native visuals. Describe audio through **+ instr**. Connect Rewriter Options to `local_options`.
+- **API Writer** uses the selected profile and model. Connect API Writer Options to `options`. The outline uses text output. Each call sends the instructions, request and applicable references or descriptions to that provider. Budget **one outline plus one call per clip**. Optional repair can add one call per clip. Check `report` for the count, frame ranges and findings.
+- The system prompt or system prompt file replaces the clip guide. The outline retains its JSON format. Select **Ref2VA** for RefMods, Motion Transfer or Character Replacement. The first enabled Video drives the edit. Use a VIDEO or a batch labelled Video. Other references keep their roles.
+- **LongMedia Planner** sends `global_prompt` and `multiclip_prompt` to the matching [Planner](https://github.com/vizart-vj/ComfyUI-MiniMax-H3-LongMedia) inputs. Enable Auto Import Prompt and match the card count. Planner retains existing durations and seeds. Choose **LongMedia 0.4.40** for legacy headers. Enable `external_cameras` to ask the model to leave camera instructions to Cameras.
+- To pass durations directly, connect `storyboard` to **MiniMax-H3 LongMedia Plan** and its `clip_plan` to Cameras or Setup. This bridge appears with LongMedia installed. LongMedia controls alignment and stitching. **Generic MultiClip** emits readable clip headings.
+- **LightX2V Windows** derives timing from Video 1 (up to 600 s). [LightX2V](https://github.com/ModelTC/LightX2V/blob/main/.agents/skills/h3-video-edit/SKILL.md#write-across-five-frame-overlaps) advances 119 frames per 124-frame window while more than 141 frames remain. `window_prompts` is a STRING containing a JSON array of complete prompts. Parse it as an array for the runner. Timing is locked. The writer samples each interval in native mode. Descriptions mode relies on your text for the entire video.
+- **repeat_last** exports the selected library storyboard or last result. With neither, the current action runs. **bypass** passes raw text to `storyboard` and `multiclip_prompt`. Use a valid storyboard for the plan bridge.
 
 ### MiniMax-H3 Universal Writer
 

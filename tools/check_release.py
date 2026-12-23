@@ -20,7 +20,7 @@ from pathlib import Path, PurePosixPath
 ROOT = Path(__file__).resolve().parent.parent
 SCREENSHOTS = {"docs/node_options.png", "docs/api_options_node.png", "docs/api_universal_writer_node.png",
                "docs/qwen_rewriter_workflow.png", "docs/image_prompt_writer_node.png",
-               "docs/system_prompts_editor.png"}
+               "docs/system_prompts_editor.png", "docs/multiclip_writer.png", "docs/multiclip_storyboard.png"}
 REQUIRED = {
     "__init__.py", "pyproject.toml", "requirements.txt", "LICENSE",
     "README.md", "README_RU.md", "README_ZH.md", "CHANGELOG.md", "CHANGELOG_RU.md",
@@ -34,6 +34,8 @@ REQUIRED = {
     "docs/badges/hf-sft-27b-ref2va.svg", "docs/badges/hf-sft-27b-fl2va.svg",
     "example_workflows/12 - Write with the full Qwen model.json",
     "example_workflows/12 - Write with the full Qwen model.jpg",
+    "example_workflows/13 - Edit a storyboard.json",
+    "example_workflows/13 - Edit a storyboard.jpg",
 } | SCREENSHOTS
 PRIVATE_DIRS = {".git", ".venv", "__pycache__", ".pytest_cache", ".codex", ".agents", "_user", "refmod_previews"}
 PRIVATE_NAMES = {"api_profiles.json", "api_secrets.enc", "auth.json", "credentials.json",

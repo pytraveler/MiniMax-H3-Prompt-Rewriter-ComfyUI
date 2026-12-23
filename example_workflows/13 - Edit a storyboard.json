@@ -1,0 +1,581 @@
+{
+  "id": "8b353028-f811-43d3-882d-4ae654ac451f",
+  "revision": 0,
+  "last_node_id": 4,
+  "last_link_id": 2,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "MiniMaxH3MultiClipWriter",
+      "pos": [
+        0,
+        0
+      ],
+      "size": [
+        530,
+        1180
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "MiniMaxH3MultiClipWriter",
+        "minimax_h3_api_widget_order": [
+          "reference_layout",
+          "task",
+          "resolution",
+          "target",
+          "duration",
+          "clips",
+          "action",
+          "clip_index",
+          "story_editor",
+          "backend",
+          "profile_id",
+          "model",
+          "writer_model",
+          "caption_model",
+          "prompt",
+          "system_prompt",
+          "seed",
+          "control_after_generate",
+          "reference_instructions",
+          "image_max_side",
+          "repeat_last",
+          "library_pick",
+          "media_mode",
+          "reference_descriptions",
+          "video_max_frames",
+          "batch_video_fps",
+          "audio_max_seconds",
+          "bypass",
+          "edit_mode",
+          "board",
+          "external_cameras",
+          "keep_model_loaded",
+          "mmx_prompt_actions",
+          "mmx_library",
+          "api_recipient",
+          "mmx_open"
+        ]
+      },
+      "inputs": [
+        {
+          "name": "profile_id",
+          "type": "COMBO",
+          "widget": {
+            "name": "profile_id"
+          },
+          "link": null
+        },
+        {
+          "name": "task",
+          "type": "COMBO",
+          "widget": {
+            "name": "task"
+          },
+          "link": null
+        },
+        {
+          "name": "prompt",
+          "type": "STRING",
+          "widget": {
+            "name": "prompt"
+          },
+          "link": null
+        },
+        {
+          "name": "resolution",
+          "type": "COMBO",
+          "widget": {
+            "name": "resolution"
+          },
+          "link": null
+        },
+        {
+          "name": "duration",
+          "type": "FLOAT",
+          "widget": {
+            "name": "duration"
+          },
+          "link": null
+        },
+        {
+          "name": "target",
+          "type": "COMBO",
+          "widget": {
+            "name": "target"
+          },
+          "link": null
+        },
+        {
+          "name": "action",
+          "type": "COMBO",
+          "widget": {
+            "name": "action"
+          },
+          "link": null
+        },
+        {
+          "name": "clips",
+          "type": "INT",
+          "widget": {
+            "name": "clips"
+          },
+          "link": null
+        },
+        {
+          "name": "backend",
+          "type": "COMBO",
+          "widget": {
+            "name": "backend"
+          },
+          "link": null
+        },
+        {
+          "name": "writer_model",
+          "type": "COMBO",
+          "widget": {
+            "name": "writer_model"
+          },
+          "link": null
+        },
+        {
+          "name": "caption_model",
+          "type": "COMBO",
+          "widget": {
+            "name": "caption_model"
+          },
+          "link": null
+        },
+        {
+          "name": "system_prompt",
+          "shape": 7,
+          "type": "STRING",
+          "widget": {
+            "name": "system_prompt"
+          },
+          "link": null
+        },
+        {
+          "name": "seed",
+          "shape": 7,
+          "type": "INT",
+          "widget": {
+            "name": "seed"
+          },
+          "link": null
+        },
+        {
+          "name": "reference_layout",
+          "shape": 7,
+          "type": "STRING",
+          "widget": {
+            "name": "reference_layout"
+          },
+          "link": null
+        },
+        {
+          "name": "reference_instructions",
+          "shape": 7,
+          "type": "STRING",
+          "widget": {
+            "name": "reference_instructions"
+          },
+          "link": null
+        },
+        {
+          "name": "image_max_side",
+          "shape": 7,
+          "type": "INT",
+          "widget": {
+            "name": "image_max_side"
+          },
+          "link": null
+        },
+        {
+          "name": "repeat_last",
+          "shape": 7,
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "repeat_last"
+          },
+          "link": null
+        },
+        {
+          "name": "library_pick",
+          "shape": 7,
+          "type": "STRING",
+          "widget": {
+            "name": "library_pick"
+          },
+          "link": null
+        },
+        {
+          "name": "ref_0",
+          "shape": 7,
+          "type": "IMAGE,VIDEO,AUDIO,H3_REWRITER_REFMOD",
+          "link": null
+        },
+        {
+          "name": "media_mode",
+          "shape": 7,
+          "type": "COMBO",
+          "widget": {
+            "name": "media_mode"
+          },
+          "link": null
+        },
+        {
+          "name": "reference_descriptions",
+          "shape": 7,
+          "type": "STRING",
+          "widget": {
+            "name": "reference_descriptions"
+          },
+          "link": null
+        },
+        {
+          "name": "video_max_frames",
+          "shape": 7,
+          "type": "INT",
+          "widget": {
+            "name": "video_max_frames"
+          },
+          "link": null
+        },
+        {
+          "name": "batch_video_fps",
+          "shape": 7,
+          "type": "FLOAT",
+          "widget": {
+            "name": "batch_video_fps"
+          },
+          "link": null
+        },
+        {
+          "name": "audio_max_seconds",
+          "shape": 7,
+          "type": "FLOAT",
+          "widget": {
+            "name": "audio_max_seconds"
+          },
+          "link": null
+        },
+        {
+          "name": "bypass",
+          "shape": 7,
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "bypass"
+          },
+          "link": null
+        },
+        {
+          "name": "options",
+          "shape": 7,
+          "type": "H3_API_WRITER_OPTIONS",
+          "link": null
+        },
+        {
+          "name": "model",
+          "shape": 7,
+          "type": "STRING",
+          "widget": {
+            "name": "model"
+          },
+          "link": null
+        },
+        {
+          "name": "refmod_stack",
+          "shape": 7,
+          "type": "H3_REWRITER_REFMOD_STACK",
+          "link": null
+        },
+        {
+          "name": "edit_mode",
+          "shape": 7,
+          "type": "COMBO",
+          "widget": {
+            "name": "edit_mode"
+          },
+          "link": null
+        },
+        {
+          "name": "board",
+          "shape": 7,
+          "type": "STRING",
+          "widget": {
+            "name": "board"
+          },
+          "link": null
+        },
+        {
+          "name": "clip_index",
+          "shape": 7,
+          "type": "INT",
+          "widget": {
+            "name": "clip_index"
+          },
+          "link": null
+        },
+        {
+          "name": "external_cameras",
+          "shape": 7,
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "external_cameras"
+          },
+          "link": null
+        },
+        {
+          "name": "keep_model_loaded",
+          "shape": 7,
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "keep_model_loaded"
+          },
+          "link": null
+        },
+        {
+          "name": "local_options",
+          "shape": 7,
+          "type": "H3_REWRITER_OPTIONS",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "storyboard",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "name": "global_prompt",
+          "type": "STRING",
+          "links": [
+            1
+          ]
+        },
+        {
+          "name": "multiclip_prompt",
+          "type": "STRING",
+          "links": [
+            2
+          ]
+        },
+        {
+          "name": "window_prompts",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "name": "report",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "name": "references",
+          "type": "H3_REWRITER_REFERENCES",
+          "links": null
+        }
+      ],
+      "widgets_values": [
+        "{}",
+        "T2VA",
+        "16:9",
+        "LongMedia Planner",
+        10,
+        2,
+        "Use edited",
+        1,
+        "",
+        "Local GGUF",
+        "configure-a-profile",
+        "",
+        "Select a GGUF model",
+        "Select a GGUF model",
+        "A girl in a red coat opens a green umbrella, then walks through a rainy park. Two continuous clips.",
+        "",
+        -1,
+        "fixed",
+        "{}",
+        1024,
+        false,
+        "",
+        "native",
+        "{}",
+        8,
+        24,
+        30,
+        false,
+        "Standard",
+        "{\"version\":1,\"global_prompt\":\"Cinematic 4K, a girl in a red coat and boots walking through a rain-slicked park, moody atmosphere, soft raindrops falling.\",\"clips\":[{\"clip_id\":\"clip-1\",\"beat\":\"The girl holds a closed green umbrella and pulls it open as raindrops hit her face.\",\"duration\":5,\"prompt\":\"integrated_multimodal_description: [Shot 1] Cinematic, live-action, a medium shot frames a young girl wearing a vibrant red coat and dark boots standing in a rain-slicked park. The atmosphere is moody, with soft raindrops falling through the dim light. She holds a closed green umbrella in her hands; as raindrops hit her face, she pulls the handle upward, and the canopy snaps open with a firm motion. The camera pushes in with small amplitude at slow speed toward her expression of relief.\\n\\noverall_soundscape: Soft rain patters against the ground and the girl's coat. A distinct metallic click and fabric snap occur as the umbrella opens, accompanied by the sound of water splashing on the wet pavement.\\n\\nnon_diegetic_music: A melancholic, slow-tempo piano melody with deep, echoing notes that swell slightly as the umbrella opens.\"},{\"clip_id\":\"clip-2\",\"beat\":\"She begins walking forward down a tree-lined path, the umbrella shielding her from the rain.\",\"duration\":5,\"prompt\":\"integrated_multimodal_description: [Shot 1] Cinematic, live-action, a medium shot frames the girl in the vibrant red coat and dark boots as she begins to walk forward down a tree-lined path. The green umbrella is fully deployed above her, shielding her from the rain. The camera tracks forward with small amplitude at slow speed, maintaining her position in the center of the frame against the backdrop of wet leaves and misty trees. The moody atmosphere persists as water drips steadily from the edge of the umbrella canopy onto the slick pavement.\\n\\noverall_soundscape: A steady patter of rain against the fabric of the umbrella and the girl's coat. Rhythmic, wet footsteps echo on the paved path, mixed with the soft splashing of water in nearby puddles.\\n\\nnon_diegetic_music: The melancholic piano melody continues at a slow tempo, maintaining its deep, echoing tones as she moves further into the park.\"}]}",
+        false,
+        false,
+        ""
+      ],
+      "widgets_values_named": {
+        "reference_layout": "{}",
+        "task": "T2VA",
+        "resolution": "16:9",
+        "target": "LongMedia Planner",
+        "duration": 10,
+        "clips": 2,
+        "action": "Use edited",
+        "clip_index": 1,
+        "story_editor": "",
+        "backend": "Local GGUF",
+        "profile_id": "configure-a-profile",
+        "model": "",
+        "writer_model": "Select a GGUF model",
+        "caption_model": "Select a GGUF model",
+        "prompt": "A girl in a red coat opens a green umbrella, then walks through a rainy park. Two continuous clips.",
+        "system_prompt": "",
+        "seed": -1,
+        "control_after_generate": "fixed",
+        "reference_instructions": "{}",
+        "image_max_side": 1024,
+        "repeat_last": false,
+        "library_pick": "",
+        "media_mode": "native",
+        "reference_descriptions": "{}",
+        "video_max_frames": 8,
+        "batch_video_fps": 24,
+        "audio_max_seconds": 30,
+        "bypass": false,
+        "edit_mode": "Standard",
+        "board": "{\"version\":1,\"global_prompt\":\"Cinematic 4K, a girl in a red coat and boots walking through a rain-slicked park, moody atmosphere, soft raindrops falling.\",\"clips\":[{\"clip_id\":\"clip-1\",\"beat\":\"The girl holds a closed green umbrella and pulls it open as raindrops hit her face.\",\"duration\":5,\"prompt\":\"integrated_multimodal_description: [Shot 1] Cinematic, live-action, a medium shot frames a young girl wearing a vibrant red coat and dark boots standing in a rain-slicked park. The atmosphere is moody, with soft raindrops falling through the dim light. She holds a closed green umbrella in her hands; as raindrops hit her face, she pulls the handle upward, and the canopy snaps open with a firm motion. The camera pushes in with small amplitude at slow speed toward her expression of relief.\\n\\noverall_soundscape: Soft rain patters against the ground and the girl's coat. A distinct metallic click and fabric snap occur as the umbrella opens, accompanied by the sound of water splashing on the wet pavement.\\n\\nnon_diegetic_music: A melancholic, slow-tempo piano melody with deep, echoing notes that swell slightly as the umbrella opens.\"},{\"clip_id\":\"clip-2\",\"beat\":\"She begins walking forward down a tree-lined path, the umbrella shielding her from the rain.\",\"duration\":5,\"prompt\":\"integrated_multimodal_description: [Shot 1] Cinematic, live-action, a medium shot frames the girl in the vibrant red coat and dark boots as she begins to walk forward down a tree-lined path. The green umbrella is fully deployed above her, shielding her from the rain. The camera tracks forward with small amplitude at slow speed, maintaining her position in the center of the frame against the backdrop of wet leaves and misty trees. The moody atmosphere persists as water drips steadily from the edge of the umbrella canopy onto the slick pavement.\\n\\noverall_soundscape: A steady patter of rain against the fabric of the umbrella and the girl's coat. Rhythmic, wet footsteps echo on the paved path, mixed with the soft splashing of water in nearby puddles.\\n\\nnon_diegetic_music: The melancholic piano melody continues at a slow tempo, maintaining its deep, echoing tones as she moves further into the park.\"}]}",
+        "external_cameras": false,
+        "keep_model_loaded": false,
+        "api_recipient": ""
+      }
+    },
+    {
+      "id": 2,
+      "type": "Note",
+      "pos": [
+        620,
+        0
+      ],
+      "size": [
+        580,
+        215
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "properties": {},
+      "inputs": [],
+      "outputs": [],
+      "widgets_values": [
+        "Run as is. Use edited exports a saved storyboard without a model.\n\nClick Edit storyboard to change actions, prompts and durations. Apply, then run again. For a new story choose a writer_model or an API profile, switch action to Generate and run.\n\nFor LongMedia connect global_prompt and multiclip_prompt to Planner and enable Auto Import Prompt. Set two 5 s cards. For version 0.4.40 select the legacy target. To send durations directly, connect storyboard to MiniMax-H3 LongMedia Plan."
+      ],
+      "widgets_values_named": {
+        "text": "Run as is. Use edited exports a saved storyboard without a model.\n\nClick Edit storyboard to change actions, prompts and durations. Apply, then run again. For a new story choose a writer_model or an API profile, switch action to Generate and run.\n\nFor LongMedia connect global_prompt and multiclip_prompt to Planner and enable Auto Import Prompt. Set two 5 s cards. For version 0.4.40 select the legacy target. To send durations directly, connect storyboard to MiniMax-H3 LongMedia Plan."
+      },
+      "color": "#432",
+      "bgcolor": "#653"
+    },
+    {
+      "id": 3,
+      "type": "PreviewAny",
+      "pos": [
+        620,
+        280
+      ],
+      "size": [
+        580,
+        180
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "PreviewAny"
+      },
+      "inputs": [
+        {
+          "name": "source",
+          "type": "*",
+          "link": 1
+        }
+      ],
+      "outputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "title": "Global prompt",
+      "widgets_values": [],
+      "widgets_values_named": {}
+    },
+    {
+      "id": 4,
+      "type": "PreviewAny",
+      "pos": [
+        620,
+        530
+      ],
+      "size": [
+        580,
+        610
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "PreviewAny"
+      },
+      "inputs": [
+        {
+          "name": "source",
+          "type": "*",
+          "link": 2
+        }
+      ],
+      "outputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "title": "Prompts for LongMedia Planner",
+      "widgets_values": [],
+      "widgets_values_named": {}
+    }
+  ],
+  "links": [
+    [
+      1,
+      1,
+      1,
+      3,
+      0,
+      "STRING"
+    ],
+    [
+      2,
+      1,
+      2,
+      4,
+      0,
+      "STRING"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.72,
+      "offset": [
+        160,
+        155
+      ]
+    }
+  },
+  "version": 0.4
+}

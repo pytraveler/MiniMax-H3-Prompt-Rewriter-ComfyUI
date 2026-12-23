@@ -1,4 +1,29 @@
 {
+  "MiniMaxH3MultiClipWriter": {
+    "display_name": "MiniMax-H3 MultiClip Writer",
+    "description": "先规划故事，再为每段编写提示词。Generate 请求一次大纲，每段再请求一次。启用修复后每段可能增加一次请求。",
+    "inputs": {
+      "target": {
+        "tooltip": "Planner 接收 JSON，0.4.40 版使用 clip_N 标题。LightX2V 模式根据 Video 1 确定时长。"
+      },
+      "action": {
+        "tooltip": "在分镜编辑器中应用修改或选择下次运行时重写的片段。"
+      },
+      "external_cameras": {
+        "tooltip": "要求模型将镜头控制交给 LongMedia Cameras。"
+      },
+      "backend": {
+        "tooltip": "选择本地 GGUF 或已配置的 API。"
+      },
+      "board": {
+        "tooltip": "用于导出或重新生成的分镜 JSON。"
+      }
+    }
+  },
+  "MiniMaxH3LongMediaPlan": {
+    "display_name": "MiniMax-H3 LongMedia Plan",
+    "description": "将分镜提示词和时长传给 LongMedia Cameras 或 Setup。"
+  },
   "MiniMaxH3RewriterRefModStack": {
     "display_name": "MiniMax-H3 RefMod Stack",
     "description": "选择多个已保存的 RefMod 用于 Ref2VA。分别设置外观和声音，然后把集合连接到编写器，再将其 references 输出连接到 MiniMax-H3 Reference Encode。",

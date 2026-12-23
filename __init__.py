@@ -21,6 +21,7 @@ except Exception:  # noqa: BLE001 - the nodes must still load
 for _module_name, _label in (
     ("multi_caption", "Multi Reference Caption"),
     ("universal", "Universal Writer"),
+    ("multiclip_node", "MultiClip Writer"),
     ("api_writer", "API Universal Writer"),
     ("qwen_node", "Qwen Rewriter"),
     ("prompt_check", "Prompt Check"),

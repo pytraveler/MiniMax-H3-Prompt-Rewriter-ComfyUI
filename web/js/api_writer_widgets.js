@@ -1,3 +1,4 @@
+import { MULTICLIP, buildStory } from "./multiclip.js";
 import { app } from "../../scripts/app.js";
 import { editHint, installTaskRows } from "./ref_edit.js";
 import { STACK, stackAvailable, stackConnected, stackSlots } from "./refmod_stack.js";
@@ -249,7 +250,7 @@ function render(node) {
             title: why || name, pick: () => setWidgetValue(node, "task", name) };
     }));
     renderRatios(node, state.ratios, "resolution");
-    applyDurationCeiling(node);
+    if (!state.story) applyDurationCeiling(node);
     const profile = profiles.get(widgetNamed(node, "profile_id")?.value);
     const model = state.models.selected();
     const modelId = widgetNamed(node, "model")?.value || profile?.model;
@@ -272,6 +273,19 @@ function render(node) {
         ? `\nThis profile has no ${missing.join("/")} input. Select a suitable profile or explicitly use descriptions.` : "";
     state.recipient.textContent = bypassing ? "Bypass: pass the original prompt and enabled original references through. No API request or media preparation."
         : `${recipient}\n${repeating ? "Repeat: return a kept prompt; if none exists yet, make one API request." : contents}${warning}`;
+    if (state.story) {
+        state.story();
+        const get = name => widgetNamed(node, name)?.value;
+        const local = get("backend") === "Local GGUF";
+        const cost = get("action") === "Use edited" ? "No model calls." :
+            get("action") === "Regenerate clip" ? "One clip request." :
+            "One outline + one request per " + (get("target") === "LightX2V Windows" ? "window." : "clip.");
+        state.recipient.textContent = bypassing ? "Bypass returns raw text. No model calls." :
+            (repeating ? "Repeat saved storyboard if available. Otherwise: " : "") + cost +
+            (get("action") === "Use edited" ? "" : local ?
+            "\nLocal GGUF. Use writer_model for text or descriptions, caption_model for native visuals. Describe audio via + instr." :
+            " Optional API repairs cost extra.\n" + recipient + "\n" + contents + warning);
+    }
     state.recipient.title = state.recipient.textContent;
     node.setDirtyCanvas?.(true, true);
 }
@@ -298,7 +312,7 @@ function updateProfileChoices(node) {
     if (widget?.options) widget.options.values = [...new Set([...profiles.keys(), widget.value].filter(Boolean))];
 }
 
-function build(node) {
+function build(node, multi) {
     installBaseStyle();
     installStripStyle();
     installStyle("minimax-h3-api-writer-style", `
@@ -330,7 +344,8 @@ function build(node) {
     node[STATE] = { strip, recipient, tasks, ratios, models, count: 0, dragging: false, syncing: false };
     activeNodes.add(node);
     updateProfileChoices(node);
-    for (const name of ["profile_id", "task", "image_max_side", "repeat_last", "bypass", "media_mode", "video_max_frames"]) {
+    for (const name of ["profile_id", "task", "image_max_side", "repeat_last", "bypass", "media_mode", "video_max_frames",
+        ...(multi ? ["backend", "target", "action", "clips", "duration", "clip_index"] : [])]) {
         const widget = widgetNamed(node, name);
         if (!widget) continue;
         const previous = widget.callback;
@@ -351,7 +366,8 @@ function build(node) {
     node.addDOMWidget("api_recipient", "minimaxh3_api_recipient", recipient, {
         serialize: false, hideOnZoom: false, getMinHeight: () => 100, getMaxHeight: () => 100,
     });
-    moveApiControls(node);
+    if (multi) node[STATE].story = buildStory(node);
+    else moveApiControls(node);
     onRefresh(node, () => {
         render(node);
         queueMicrotask(() => syncSlots(node));
@@ -372,9 +388,10 @@ app.registerExtension({
     },
     afterConfigureGraph() { pullProfiles(); },
     beforeRegisterNodeDef(nodeType, nodeData) {
-        if (nodeData.name !== NODE) return;
-        addDurationLimit(nodeType, nodeData);
-        repaintOn(nodeType, build);
+        const multi = nodeData.name === MULTICLIP;
+        if (!multi && nodeData.name !== NODE) return;
+        if (!multi) addDurationLimit(nodeType, nodeData);
+        repaintOn(nodeType, node => build(node, multi));
         addSlotSwitches(nodeType, {
             prefixes: ["ref_", STACK],
             enabled: (node, name) => !layoutOf(node).off.includes(name),

@@ -159,6 +159,13 @@ CARDS = [
         "accent": LIGHT,
         "chain": ["your idea", "Qwen Options", "Qwen Rewriter", "H3 prompt"],
     },
+    {
+        "number": "13", "name": "13 - Edit a storyboard", "title": "Edit a storyboard",
+        "line": "Edit two connected clips and preview the prompts for LongMedia.",
+        "cost": "Runs as saved without models. Choose a GGUF or API to write more.",
+        "accent": LIGHT,
+        "chain": ["storyboard", "MultiClip Writer", "clip prompts"],
+    },
 ]
 
 
