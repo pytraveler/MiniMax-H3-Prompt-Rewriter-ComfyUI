@@ -61,6 +61,7 @@ class MiniMaxH3MultiClipWriter(MiniMaxH3ApiUniversalWriter):
     @classmethod
     def INPUT_TYPES(cls):
         base = super().INPUT_TYPES()
+        del base["hidden"]["extra_pnginfo"]  
         required = base["required"]
         del required["max_tokens"]
         required.update({

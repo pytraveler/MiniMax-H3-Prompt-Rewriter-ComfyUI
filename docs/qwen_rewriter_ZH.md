@@ -107,6 +107,18 @@ GGUF 路径由节点启动自己的本地 `llama-server`。模型和视觉 `mmpr
 可编辑副本。自定义 system prompt 会替换整条系统消息。无论采用哪种方式，
 各参考素材的单独指令仍放在对应图像旁边。
 
+## Last reasoning
+
+点击 **Prompt library** 旁的 **Last reasoning**，即可在可调整大小的窗口中
+查看和复制模型最近一次返回的思考内容。即使中途停止生成或用完 token，
+也能查看已收到的内容。生成失败后，`repeat_last` 仍可复用上次成功的提示词。
+
+窗口会显示模型、状态和可用的输出 token 数。**Clear** 清除当前记录，
+刷新标签页会清除全部记录。如果触发了 `repair_once`，窗口会显示修复时的
+思考内容，即使节点最终选用了第一次的提示词。`reasoning` 输出仍对应选中的回答。
+
+![测试 API 达到 token 上限后的 Last reasoning 窗口](last_reasoning.png)
+
 ## 输出与复用
 
 `prompt` 包含完整结果。七个分段输出覆盖两个检查点系列；当前任务不用的

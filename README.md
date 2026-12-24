@@ -524,6 +524,13 @@ descriptions because these checkpoints have no audio encoder.
 
 ![Qwen Rewriter Options, the full Qwen Rewriter and its generated H3 prompt](docs/qwen_rewriter_workflow.png)
 
+**Last reasoning** beside **Prompt library** opens the latest model attempt in
+a resizable window. If generation ran out of tokens or you stopped it, you can
+still read and copy the reasoning the model returned. The failed run leaves
+the last successful prompt available to `repeat_last`.
+
+![Last reasoning after a token limit on a demo API profile](docs/last_reasoning.png)
+
 ### MiniMax-H3 Universal Rewriter
 
 All three prompt-rewriter LoRAs in one node, with a tab at the top choosing which
@@ -1014,6 +1021,10 @@ encrypted on the Windows or Linux server; workflows store connection/model IDs.
 Start with **11 - Write through an API** in the workflow templates.
 
 ![API Universal Writer with task, aspect ratio, provider and model selection, reference inputs and prompt outputs](docs/api_universal_writer_node.png)
+
+**Last reasoning** also works here when the provider supplies separate
+reasoning. Open it after a failed run to inspect the available text before
+reloading the tab.
 
 ![API Writer Options with generation limits, response format, video sampling, audio rate and repair settings](docs/api_options_node.png)
 

@@ -6,6 +6,13 @@ The version in `pyproject.toml`, the git tag and the release on GitHub always sa
 the same thing; the release workflow refuses a tag that disagrees with
 `pyproject.toml`, or one that neither changelog has a section for.
 
+## 0.41.0 - 2026-12-24
+
+### Added
+
+- **Last reasoning** in Qwen Rewriter and API Universal Writer keeps the available reasoning from the latest model attempt, including a token limit or interruption (#25). The window shows the model, status and output token count when known. Resize or maximize it, copy the text or clear the preview.
+- Previews stay in the originating browser tab until cleared or reloaded. Failed generations leave the last successful prompt available to `repeat_last`.
+
 ## 0.40.0 - 2026-12-24
 
 ### Added

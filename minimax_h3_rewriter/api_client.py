@@ -23,6 +23,7 @@ import requests
 from . import download
 from .api_contract import ApiResult, ContractError, TokenUsage, WriterJob, finite_number
 from .api_profiles import ApiProfile, ProfileSet
+from .reasoning import current as current_attempt
 
 _MESSAGES = {
     "credential_unavailable": "This profile needs a locally configured API key.",
@@ -222,7 +223,7 @@ def _json_object(data):
 
 
 class _CompletionStream:
-    """Bounded by the HTTP reader; never publish partial model output."""
+    """Bounded by the HTTP reader. Only a completed stop can become an answer."""
 
     def __init__(self):
         self.pending = bytearray()
@@ -280,6 +281,8 @@ class _CompletionStream:
         raw = _json_object(data)
         if raw.get("error"):
             raise ApiError("server")
+        if isinstance(raw.get("usage"), dict):
+            self.usage = raw["usage"]
         choices = raw.get("choices")
         if not isinstance(choices, list) or len(choices) > 1:
             raise ApiError("protocol")
@@ -308,18 +311,26 @@ class _CompletionStream:
                         raise ApiError("protocol")
                     fragments.append(value)
             if reason is not None:
-                if reason != "stop":
-                    raise ApiError("unfinished")
                 self.finish = reason
-        if isinstance(raw.get("usage"), dict):
-            self.usage = raw["usage"]
+                if reason not in ("stop", "length", "max_tokens"):
+                    raise ApiError("unfinished")
 
     def result(self):
-        if not self.done:
+        if not self.done or self.finish != "stop":
             raise ApiError("unfinished")
         return {"choices": [{"message": {"role": "assistant", "content": "".join(self.text),
                                          "reasoning_content": "".join(self.reasoning)},
                              "finish_reason": self.finish}], "usage": self.usage}
+
+
+def _remember_reasoning(thought, text, usage, finish, token):
+    attempt = current_attempt()
+    if attempt is None or not isinstance(thought, str) or not isinstance(text, str):
+        return
+    if token and (token in thought or token in text):
+        return
+    attempt.update(thought, usage)
+    attempt.finish = finish
 
 
 async def _request(url, data, token, timeout, deadline, *, network, limit, streaming=False, metadata=False):
@@ -370,6 +381,10 @@ async def _request(url, data, token, timeout, deadline, *, network, limit, strea
     except (aiohttp.ClientError, OSError, ValueError) as error:
         failure = "connection"
         failure_reason = _connection_reason(error)
+    finally:
+        if stream is not None and current_attempt() is not None and (not stream.done or stream.finish != "stop"):
+            _remember_reasoning("".join(stream.reasoning), "".join(stream.text),
+                                stream.usage, stream.finish, token)
     if failure:
         raise ApiError(failure, reason=failure_reason)
     return body, stream
@@ -423,7 +438,7 @@ def credential(profile, authorize):
     return token
 
 
-def _answer(raw: dict) -> tuple[str, str, TokenUsage]:
+def _answer(raw: dict, token=None) -> tuple[str, str, TokenUsage]:
     choices = raw.get("choices")
     if not isinstance(choices, list) or len(choices) != 1 or not isinstance(choices[0], dict):
         raise ApiError("protocol")
@@ -435,9 +450,11 @@ def _answer(raw: dict) -> tuple[str, str, TokenUsage]:
         raise ApiError("refusal")
     if message.get("tool_calls") or message.get("function_call") or choice.get("finish_reason") in ("tool_calls", "function_call"):
         raise ApiError("tool_call")
+    text, reasoning = message.get("content"), message.get("reasoning_content") or ""
+    _remember_reasoning(reasoning, text if text is not None else "", raw.get("usage"),
+                        choice.get("finish_reason"), token)
     if choice.get("finish_reason") != "stop":
         raise ApiError("unfinished")
-    text, reasoning = message.get("content"), message.get("reasoning_content") or ""
     if not isinstance(text, str) or not isinstance(reasoning, str):
         raise ApiError("protocol")
     if not text.strip():
@@ -452,11 +469,21 @@ def _answer(raw: dict) -> tuple[str, str, TokenUsage]:
 async def complete_chat(profile, data, token, timeout, deadline, *, cancelled=None):
     _cancelled(cancelled)
     start = time.monotonic()
-    raw = await _wait_for_request(_exchange(profile, data, token, timeout, deadline), cancelled)
-    _cancelled(cancelled)
-    text, reasoning, usage = _answer(raw)
-    if token and (token in text or token in reasoning):
-        raise ApiError("credential_echo")
+    attempt = current_attempt()
+    if attempt is not None:
+        attempt.reset()  
+    try:
+        raw = await _wait_for_request(_exchange(profile, data, token, timeout, deadline), cancelled)
+        _cancelled(cancelled)
+        text, reasoning, usage = _answer(raw, token)
+        if token and (token in text or token in reasoning):
+            raise ApiError("credential_echo")
+    except ApiError as error:
+        if attempt is not None:
+            if error.code not in ("unfinished", "empty", "connection", "timeout", "cancelled"):
+                attempt.reset()
+            attempt.failed(error)  
+        raise
     return ApiResult(profile.id, profile.model, text, reasoning, usage, time.monotonic() - start, ())
 
 

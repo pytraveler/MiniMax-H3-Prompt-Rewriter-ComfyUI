@@ -19,6 +19,7 @@ import {
     warned,
 } from "./mmx_window.js";
 import { recordFor } from "./repeat_last.js";
+import { reasoningButtons } from "./last_reasoning.js";
 import { toast } from "./self_check.js";
 
 const NODES = [
@@ -1042,6 +1043,7 @@ function addButtons(nodeType) {
                 tooltip: BROWSE_TOOLTIP,
                 onClick: (button) => openLibrary(node, button),
             },
+            ...reasoningButtons(node),
         ]);
         browse.mmxlibBrowse = buttons[0];
 

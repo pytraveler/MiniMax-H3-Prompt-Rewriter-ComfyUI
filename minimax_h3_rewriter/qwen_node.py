@@ -20,6 +20,7 @@ from .constants import RESOLUTIONS, duration_widget
 from .fields import ALL_FIELDS
 from .progress import NodeProgress, announce
 from .qwen_options import OPTIONS_TYPE, MiniMaxH3QwenRewriterOptions, resolve_options
+from .reasoning import capture
 from .references import SLOTS_TYPE, slot_bundle
 
 NODE = qwen_models.NODE
@@ -78,7 +79,7 @@ class MiniMaxH3QwenRewriter:
             "aspect_ratio": ("STRING", {"forceInput": True, "tooltip": aspect.TOOLTIP}),
             stacks.INPUT: (stacks.TYPE, {"lazy": True, "tooltip": stacks.TOOLTIP}),
             "edit_mode": ref_edit.input_spec(),
-        }, "hidden": {"unique_id": "UNIQUE_ID"}}
+        }, "hidden": {"unique_id": "UNIQUE_ID", "extra_pnginfo": "EXTRA_PNGINFO"}}
 
     RETURN_TYPES = ("STRING",) * len(TEXT_OUTPUTS) + (SLOTS_TYPE,)
     RETURN_NAMES = TEXT_OUTPUTS + ("references",)
@@ -120,7 +121,8 @@ class MiniMaxH3QwenRewriter:
     async def execute(self, reference_layout, task, resolution, duration, model, prompt, system_prompt="",
                       greedy=False, seed=0, keep_model_loaded=False, bypass=False, repeat_last=False,
                       reference_instructions="{}", reference_descriptions="{}", library_pick="",
-                      options=None, aspect_ratio=None, unique_id=None, refmod_stack=None, edit_mode=ref_edit.STANDARD, **references):
+                      options=None, aspect_ratio=None, unique_id=None, refmod_stack=None, edit_mode=ref_edit.STANDARD,
+                      extra_pnginfo=None, **references):
         if task not in guide_prompt.ALL_MODES:
             raise ValueError("Unknown H3 task.")
         if any(type(value) is not bool for value in (greedy, keep_model_loaded, bypass, repeat_last)):
@@ -196,13 +198,20 @@ class MiniMaxH3QwenRewriter:
         started = time.monotonic()
 
         async def generate(request):
-            return await _worker(lambda: qwen_engine.generate(choice, files, request, images, settings,
-                                 seed, greedy, keep_model_loaded, progress))
+            with capture(unique_id, NODE, model, extra_pnginfo) as attempt:
+                answer, thought, stats = await _worker(lambda: qwen_engine.generate(
+                    choice, files, request, images, settings, seed, greedy, keep_model_loaded, progress))
+                attempt.update(thought, stats)
+                if not answer.strip():
+                    attempt.status = "failed"
+                return answer, thought, stats
 
         text, reasoning, usage = await generate(messages)
         runtime = usage.pop("runtime", {})
         if not text.strip():
-            raise RuntimeError("Qwen returned no final prompt. Its output budget may have been consumed by thinking; increase max_new_tokens or disable thinking in Qwen Rewriter Options.")
+            raise RuntimeError("Qwen returned no final prompt. Open Last reasoning to inspect the attempt. "
+                               "If thinking used the output budget, increase max_new_tokens or disable thinking "
+                               "in Qwen Rewriter Options.")
         reading = read_answer(job, text)
         attempts, repaired = 1, False
         retry = repair.instruct(reading.issues)

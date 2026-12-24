@@ -474,6 +474,12 @@ Ref2VA 模型用于 Ref2VA。通过 **Model list** 选择原始 SFT 或 GGUF，
 
 ![Qwen Rewriter Options、完整 Qwen Rewriter 和生成的 H3 提示词](docs/qwen_rewriter_workflow.png)
 
+点击 **Prompt library** 旁的 **Last reasoning**，即可在可调整大小的窗口中
+查看和复制模型最近一次返回的思考内容。即使中途停止生成或用完 token，
+也能查看已收到的内容。生成失败后，`repeat_last` 仍可复用上次成功的提示词。
+
+![测试 API 达到 token 上限后的 Last reasoning 窗口](docs/last_reasoning.png)
+
 ### MiniMax-H3 Universal Rewriter 通用重写器
 
 三个提示词重写 LoRA 装在一个节点里，顶上的标签页决定跑哪一个。
@@ -897,6 +903,9 @@ Universal Writer、API Universal Writer、Qwen Rewriter 和 Universal Rewriter �
 从 **11 - Write through an API** 模板开始，先配置自己的连接。
 
 ![API Universal Writer：任务、画面比例、连接和模型选择，以及参考素材输入和提示词输出](docs/api_universal_writer_node.png)
+
+如果服务商单独返回思考内容，这里也可以使用 **Last reasoning**。
+生成失败后，请在刷新标签页之前打开窗口查看。
 
 ![API Writer Options：生成限制、响应格式、视频采样、音频采样率和提示词修复设置](docs/api_options_node.png)
 

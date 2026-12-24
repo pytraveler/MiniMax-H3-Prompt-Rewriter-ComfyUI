@@ -543,9 +543,11 @@ def _loop_criteria(written_from: int):
     class Looping(StoppingCriteria):
         def __init__(self):
             self.fired = False
+            self.written = 0
 
         def __call__(self, input_ids, scores, **kwargs):
             written = int(input_ids.shape[1]) - written_from
+            self.written = written
             if not self.fired and written >= LOOP_AFTER and written % LOOP_EVERY == 0:
                 row = input_ids[0]
                 for period in LOOP_PERIODS:
@@ -633,6 +635,8 @@ def _run(
     top_k: int,
     repetition_penalty: float,
     progress: NodeProgress | None = None,
+    *,
+    on_stream_end=None,
 ) -> str:
     """Generate once from prepared inputs and stream the answer back.
 
@@ -701,6 +705,8 @@ def _run(
                 progress.update(produced, f"Generating · {produced}/{max_new_tokens} tokens\n{tail}")
 
         thread.join()
+    if on_stream_end is not None:
+        on_stream_end("".join(pieces), looping.written, looping.fired)
     if failure:
         raise failure[0]
     if _was_interrupted():

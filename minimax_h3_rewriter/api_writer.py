@@ -8,7 +8,7 @@ import time
 from dataclasses import replace
 
 from . import api_config, checks, guide_prompt, guides, library, memory, previews, snapshot, system_prompts
-from . import ref_edit
+from . import reasoning, ref_edit
 from . import refmod_stack as stacks
 from .api_client import ApiClient, ApiError, prepare_payload, validate_job
 from .api_contract import ContractError, Generation, make_job, reference_manifest
@@ -165,7 +165,7 @@ class MiniMaxH3ApiUniversalWriter:
             "model": ("STRING", {"default": "", "tooltip": "Empty uses the profile default. An explicit model ID must be allowed locally by this connection profile. Refresh models reads /models; it does not load or switch server processes."}),
             stacks.INPUT: (stacks.TYPE, {"lazy": True, "tooltip": stacks.TOOLTIP}),
             "edit_mode": ref_edit.input_spec(),
-        }, "hidden": {"unique_id": "UNIQUE_ID"}}
+        }, "hidden": {"unique_id": "UNIQUE_ID", "extra_pnginfo": "EXTRA_PNGINFO"}}
 
     RETURN_TYPES = ("STRING",) * len(TEXT_OUTPUTS) + (SLOTS_TYPE,)
     RETURN_NAMES = TEXT_OUTPUTS + ("references",)
@@ -197,7 +197,7 @@ class MiniMaxH3ApiUniversalWriter:
                 repeat_last=False, library_pick="", media_mode="native", reference_descriptions="{}",
                 video_max_frames=8, video_sample_seconds=1.0, video_max_seconds=15.0, batch_video_fps=24.0,
                 audio_max_seconds=30.0, audio_sample_rate=16000, bypass=False, options=None, model="",
-                refmod_stack=None, edit_mode=ref_edit.STANDARD, **references):
+                refmod_stack=None, edit_mode=ref_edit.STANDARD, extra_pnginfo=None, **references):
         if task not in guide_prompt.ALL_MODES:
             raise ContractError("Unknown H3 task.")
         if any(name not in {f"ref_{index}" for index in range(MAX_REFERENCES)} for name in references):
@@ -298,7 +298,8 @@ class MiniMaxH3ApiUniversalWriter:
             if edit:
                 job = replace(job, system_prompt=ref_edit.extend(job.system_prompt, edit))
             progress.text("Writing through the selected API profile", force=True)
-            written = await write_async(job, client, repair_once=repair_once, cancelled=_cancelled)
+            with reasoning.capture(unique_id, NODE, profile.model, extra_pnginfo):
+                written = await write_async(job, client, repair_once=repair_once, cancelled=_cancelled)
         except ApiError as error:
             if error.code != "cancelled":
                 raise

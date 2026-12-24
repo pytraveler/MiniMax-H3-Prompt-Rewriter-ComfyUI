@@ -14,6 +14,7 @@ import urllib.request
 from . import engine, llama_flags, llamacpp, resident, runner, server_engine
 from .constants import normalize_seed
 from .qwen_prompt import split_reasoning
+from .reasoning import current as current_attempt
 
 _LOCK = threading.RLock()
 _SERVER = None
@@ -72,9 +73,17 @@ def _native(directory, messages, images, settings, seed, greedy, keep_loaded, pr
             if prompt_tokens + settings.max_new_tokens > settings.context_size:
                 raise ValueError(f"Qwen input uses {prompt_tokens} tokens; with {settings.max_new_tokens} output tokens it exceeds context_size={settings.context_size}. Reduce frames/image size or increase context_size.")
             set_seed(normalize_seed(seed))
+
+            def streamed(raw, tokens, looping):
+                attempt = current_attempt()
+                if attempt is not None:
+                    _, thought = split_reasoning(raw, thinking=settings.thinking)
+                    finish = "repetition" if looping else "length" if tokens >= settings.max_new_tokens else None
+                    attempt.update(thought, {"completion_tokens": tokens, "finish_reason": finish})
+
             raw = engine._run(model, engine._to_device(inputs, model), tokenizer, greedy,
                               settings.max_new_tokens, settings.temperature, settings.top_p, settings.top_k,
-                              settings.repetition_penalty, progress)
+                              settings.repetition_penalty, progress, on_stream_end=streamed)
             text, reasoning = split_reasoning(raw, thinking=settings.thinking)
             usage = {"prompt_tokens": prompt_tokens, "completion_tokens_reencoded": len(tokenizer.encode(raw, add_special_tokens=False))}
             usage["runtime"] = {"backend": "transformers", "model_class": type(model).__name__,
@@ -149,8 +158,12 @@ def _ask(server, messages, images, settings, seed, greedy, progress, label="Qwen
     finally:
         finished.set()
         watcher.join(timeout=2)
-    text, embedded = split_reasoning("".join(pieces))
-    return text, "".join(thoughts) or embedded, usage
+        text, embedded = split_reasoning("".join(pieces))
+        reasoning = "".join(thoughts) or embedded
+        attempt = current_attempt()
+        if attempt is not None:
+            attempt.update(reasoning, usage)
+    return text, reasoning, usage
 
 
 def generate_gguf(model_path, projector, messages, images, settings, seed, greedy, keep_loaded, progress, *, label="Qwen"):

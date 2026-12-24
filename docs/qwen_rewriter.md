@@ -115,6 +115,20 @@ use, with the same editable copies as the existing writers. A custom system
 prompt replaces that entire message. Individual reference instructions remain
 next to their images in either case.
 
+## Last reasoning
+
+**Last reasoning** beside **Prompt library** opens the latest model attempt in
+a resizable window. If generation ran out of tokens or you stopped it, you can
+still read and copy the reasoning the model returned. The failed run leaves
+the last successful prompt available to `repeat_last`.
+
+The window shows the model, status and output token count when known.
+**Clear** removes this preview. Reloading the tab clears all previews.
+If `repair_once` runs, the window shows the repair attempt even when the
+first prompt wins. The `reasoning` output follows the selected answer.
+
+![Last reasoning after a token limit on a demo API profile](last_reasoning.png)
+
 ## Outputs and reuse
 
 `prompt` contains the complete result. The seven section outputs cover both

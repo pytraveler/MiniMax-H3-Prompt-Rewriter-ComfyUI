@@ -317,7 +317,8 @@ validates both local options and the selected profile's capabilities/limits.
 
 Requests use `stream: true` and `stream_options.include_usage: true` by default,
 with one choice and no tools or function calls. SSE deltas are accumulated into
-the same final text/reasoning/usage envelope; partial text is not published.
+the same final text/reasoning/usage envelope. Only completed answers reach
+the output sockets.
 The parser accepts LF, CRLF and CR line endings, fragmented UTF-8, comments,
 multiline data and a final usage-only event. It requires a completed stop and
 `[DONE]`, rejects other choices, tool calls, refusal and malformed events, and
@@ -358,6 +359,15 @@ There is no request/response logger or provider conversation history. The node
 keeps final prompt outputs and safe reference thumbnails for its existing
 library/session integration, without raw/system prompts, transport copies or
 credential details.
+
+For **Last reasoning**, the writer sends a separate WebSocket event to the
+client that queued the run. A token limit, interrupted stream or empty answer
+can leave usable `reasoning_content`. The client checks joined fields for
+credential echoes before exposing this text. Refusals, tool calls and
+malformed streams do not supply a preview. The tab keeps the most recent
+record for up to 16 workflow/node pairs. Each preview retains at most the
+last 1,048,576 characters and indicates truncation. Clearing the preview
+or reloading the tab does not affect the last successful prompt.
 
 Empty final answers, refusal, tool/function calls, incomplete finish reasons,
 invalid JSON envelopes and oversized responses raise `ApiError`. Vendor errors

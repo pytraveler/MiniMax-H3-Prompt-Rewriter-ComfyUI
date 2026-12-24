@@ -477,6 +477,21 @@ Outputs include the full prompt, H3 sections, separate reasoning, findings and
 a JSON report with attempt counts, elapsed time and known token usage. Missing
 usage stays unknown. Connect `prompt` to the H3 generator's prompt input.
 
+## Last reasoning
+
+If **Show Text** stays empty after a failed run, open **Last reasoning**
+next to **Prompt library**. The window shows any separate reasoning the
+provider returned, the model, the stop status and the output token count
+when available. **Copy** copies the text. **Clear** removes this preview.
+Reloading the tab clears all previews.
+
+A provider that sends only final text has no separate reasoning to show.
+The viewer follows the latest call, including an optional repair. The
+`reasoning` output follows the answer selected by the writer. A failed
+request leaves `repeat_last` pointing to the last successful prompt.
+
+![Last reasoning after a token limit on a demo API profile](last_reasoning.png)
+
 ## Use images
 
 Connect an IMAGE to `ref_0`; another free slot appears, up to 12 references.
