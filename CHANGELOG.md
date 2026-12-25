@@ -6,6 +6,12 @@ The version in `pyproject.toml`, the git tag and the release on GitHub always sa
 the same thing; the release workflow refuses a tag that disagrees with
 `pyproject.toml`, or one that neither changelog has a section for.
 
+## 0.41.1 - 2026-12-25
+
+### Fixed
+
+- **Multi Reference Caption** no longer raises a `NameError` when the number of active references changes with `repeat_last` enabled (#26). The node reuses captions in order, generates any missing ones and drops extra captions.
+
 ## 0.41.0 - 2026-12-24
 
 ### Added

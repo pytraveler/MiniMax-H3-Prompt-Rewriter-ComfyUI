@@ -30,6 +30,7 @@ its nodes, so an old install loses this node alone instead of all of them.
 from __future__ import annotations
 
 import json
+import logging
 from dataclasses import dataclass
 
 from comfy_api.latest import io
@@ -52,6 +53,8 @@ from .nodes import (
     valid_captioner,
 )
 from .progress import NodeProgress
+
+log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -388,13 +391,13 @@ class MiniMaxH3MultiReferenceCaption(io.ComfyNode):
         if options:
             settings.update(options)
 
+        described = max(0, len(assets) - len(reused))
         if reused and len(reused) != len(assets):
             log.info(
-                "[minimax_h3_rewriter.multi_caption] %d caption(s) kept against %d asset(s) "
-                "now connected, so the ones without a kept caption are described for real",
-                len(reused), len(assets),
+                "[minimax_h3_rewriter.multi_caption] %d caption(s) kept, %d active asset(s), "
+                "%d new caption(s) needed",
+                len(reused), len(assets), described,
             )
-        described = len(assets) - len(reused)
 
         kinds = {asset.kind for asset in assets}
         model_path = mmproj_path = None
@@ -493,16 +496,15 @@ class MiniMaxH3MultiReferenceCaption(io.ComfyNode):
                 captions.append(caption)
                 block = f"{block}\n{asset.role} {index}: {caption}".strip()
 
-        if described > 0 or len(reused) != len(assets):
+        if len(reused) != len(assets):
             memory.keep(
                 cls.hidden.unique_id, "MiniMaxH3MultiReferenceCaption", tuple(captions),
                 given, task="caption",
             )
 
-        fresh = max(described, 0)
-        note = f"{fresh} described"
-        if fresh < len(assets):
-            note += f", {len(assets) - fresh} reused"
+        note = f"{described} described"
+        if described < len(assets):
+            note += f", {len(assets) - described} reused"
         if skipped:
             note += f", {skipped} switched off"
         progress.update(len(assets), f"{note}\n{block}")

@@ -6,9 +6,11 @@ would run ``__init__.py`` and pull in ComfyUI. ``memory.announce`` reaches for
 """
 
 import importlib
+import importlib.util
 import pathlib
 import sys
 import types
+from unittest.mock import Mock
 
 import pytest
 
@@ -66,6 +68,40 @@ def test_a_caption_record_is_not():
     record = memory.keep("7", "MiniMaxH3ReferenceCaption", ("a red car",), {}, task="caption")
     assert not record.editable
     assert memory.rewrite("7", "a blue car") is None
+
+
+def test_multi_caption_repeat_last_when_active_picture_count_changes(monkeypatch):
+    """Issue #26: describe the extra picture, then drop its caption when disabled."""
+    latest = types.ModuleType("comfy_api.latest")
+    latest.io = types.SimpleNamespace(ComfyNode=object, NodeOutput=lambda *outputs: outputs)
+    monkeypatch.setitem(sys.modules, latest.__name__, latest)
+    spec = importlib.util.spec_from_file_location(
+        f"{_PKG}.multi_caption_test", _ROOT / _PKG / "multi_caption.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, spec.name, module)
+    spec.loader.exec_module(module)
+    node = module.MiniMaxH3MultiReferenceCaption
+    node.hidden = types.SimpleNamespace(unique_id="7")
+    monkeypatch.setattr(module.previews, "announce", lambda *_: None)
+    monkeypatch.setattr(module.clip_caption, "check", lambda *_: None)
+    describe = Mock(return_value="a blue car")
+    monkeypatch.setattr(module.clip_caption, "describe", describe)
+
+    memory.keep("7", "MiniMaxH3MultiReferenceCaption", ("a red car",), {}, task="caption")
+    first, second = object(), object()
+    inputs = dict(model="", length="standard", seed=42, clip=object(), repeat_last=True,
+                  pictures={"picture_0": first, "picture_1": second})
+    assert node.execute(**inputs) == (
+        "Picture 1: a red car\nPicture 2: a blue car", "a red car\na blue car"
+    )
+    assert memory.recall("7").outputs == ("a red car", "a blue car")
+    assert node.execute(**inputs, enabled_mask='{"picture_1":false}') == (
+        "Picture 1: a red car", "a red car"
+    )
+    assert memory.recall("7").outputs == ("a red car",)
+    describe.assert_called_once()
+    assert describe.call_args.kwargs["image"] is second
 
 
 def test_summary_carries_it():
