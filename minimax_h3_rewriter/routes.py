@@ -133,8 +133,8 @@ def _check_entry(section: str, raw: dict) -> dict:
     found = model_sections.spec(section)
     fmt = str(raw.get("format") or found.default_format).strip().lower()
     repo = str(raw.get("repo") or "").strip()
-    if fmt == catalog.FORMAT_GGUF and repo and not str(raw.get("file") or "").strip():
-        return {"ok": True, "label": "", **model_sections.repo_files(section, repo)}
+    if fmt in found.formats and fmt != catalog.FORMAT_TRANSFORMERS and repo and not str(raw.get("file") or "").strip():
+        return {"ok": True, "label": "", **model_sections.repo_files(section, repo, fmt)}
     entry = model_sections.clean_entry(section, raw)
     found = model_sections.check(section, entry)
     return {"ok": True, "label": catalog.entry_label(entry), **found}
@@ -328,9 +328,10 @@ def register() -> None:
         try:
             body = await prompt_body(request, 4096)
             qwen, auto_download = body.get("qwen", False), body.get("auto_download", False)
-            if type(qwen) is not bool or type(auto_download) is not bool:
+            gemma = body.get("gemma", False)
+            if any(type(flag) is not bool for flag in (qwen, gemma, auto_download)) or (gemma and qwen):
                 raise system_prompts.PromptFileError("Invalid default guide settings.")
-            text = await asyncio.to_thread(system_prompts.template, body.get("task"), qwen, auto_download)
+            text = await asyncio.to_thread(system_prompts.template, body.get("task"), qwen, auto_download, gemma=gemma)
         except system_prompts.PromptFileError as error:
             return prompt_response({"error": str(error)}, error.status)
         except (RuntimeError, OSError, ValueError) as error:

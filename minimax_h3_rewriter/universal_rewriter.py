@@ -695,10 +695,13 @@ class MiniMaxH3UniversalRewriter(io.ComfyNode):
             )
 
         turn = []
+        bindings = ()
         if lora == LORA_OMNI:
             refs = combined if combined is not None else omni_references(task, connected, sound)
             if combined is not None:
-                prompt = writer_omni.edit_request(prompt, task, edit_mode, refs, progress.node_id)
+                prompt, bindings = writer_omni.edit_request(
+                    prompt, task, edit_mode, refs, progress.node_id, reference_layout,
+                )
                 writer_omni.refuse_unseen(refs, progress.node_id)
             turn = writer_omni.with_sounds(
                 refs, task, progress.node_id
@@ -763,7 +766,7 @@ class MiniMaxH3UniversalRewriter(io.ComfyNode):
             text, progress, write, FIELDS_FOR_TASK[task],
             task=task, duration=duration,
             having=having,
-            fallback=BODY_FIELD[task], settings=settings,
+            fallback=BODY_FIELD[task], settings=settings, bindings=bindings,
         )
 
         fields = split_fields(text, FIELDS_FOR_TASK[task], BODY_FIELD[task])
@@ -771,7 +774,7 @@ class MiniMaxH3UniversalRewriter(io.ComfyNode):
             progress, text, fields, FIELDS_FOR_TASK[task],
             task=task, duration=duration,
             having=having,
-            settings=settings,
+            settings=settings, bindings=bindings,
         )
         outputs = (text,) + tuple(fields.get(name, "") for name in UNIVERSAL_FIELDS)
         memory.keep(

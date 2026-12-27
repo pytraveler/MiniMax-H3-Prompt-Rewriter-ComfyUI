@@ -24,6 +24,7 @@ for _module_name, _label in (
     ("multiclip_node", "MultiClip Writer"),
     ("api_writer", "API Universal Writer"),
     ("qwen_node", "Qwen Rewriter"),
+    ("gemma_node", "Gemma Prompt Extend"),
     ("prompt_check", "Prompt Check"),
     ("preset_node", "Prompt Presets"),
     ("reference_adapter", "Reference Adapter"),

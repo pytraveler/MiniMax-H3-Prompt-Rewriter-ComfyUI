@@ -10,6 +10,7 @@ const NODES = [
     "MiniMaxH3GuidePrompt",
     "MiniMaxH3UniversalWriter",
     "MiniMaxH3UniversalRewriter",
+    "MiniMaxH3GemmaPromptExtend",
     "MiniMaxH3QwenRewriter",
     "MiniMaxH3PH3Writer",
 ];

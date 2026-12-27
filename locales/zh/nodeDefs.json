@@ -1,4 +1,83 @@
 {
+  "MiniMaxH3GemmaPromptExtend": {
+    "display_name": "MiniMax-H3 Gemma Prompt Extend",
+    "description": "使用 Gemma 4 E4B 或 12B（SFT 或 GGUF）扩写 MiniMax-H3 提示词。一套权重支持全部五种模式，可读取图片和采样视频帧。通过 + instr 描述音频，references 输出保留原始素材。",
+    "inputs": {
+      "task": {
+        "name": "模式"
+      },
+      "resolution": {
+        "name": "画面比例"
+      },
+      "duration": {
+        "name": "时长"
+      },
+      "model": {
+        "name": "模型",
+        "tooltip": "SFT 只需一个 .safetensors 文件。GGUF 需要配套的 mmproj，E4B 使用 F16，12B 使用 F32。"
+      },
+      "prompt": {
+        "name": "提示词"
+      },
+      "system_prompt": {
+        "name": "系统提示词"
+      },
+      "keep_model_loaded": {
+        "name": "保留模型"
+      },
+      "bypass": {
+        "name": "直通"
+      },
+      "repeat_last": {
+        "name": "复用上次结果"
+      },
+      "options": {
+        "name": "选项"
+      },
+      "edit_mode": {
+        "name": "编辑模式"
+      }
+    }
+  },
+  "MiniMaxH3GemmaPromptExtendOptions": {
+    "display_name": "MiniMax-H3 Gemma Prompt Extend Options",
+    "description": "设置 Gemma Prompt Extend 的采样参数、上下文、显存和参考素材。",
+    "inputs": {
+      "max_new_tokens": {
+        "name": "最大生成词元数"
+      },
+      "temperature": {
+        "name": "温度"
+      },
+      "thinking": {
+        "name": "思考"
+      },
+      "context_size": {
+        "name": "上下文长度"
+      },
+      "auto_download": {
+        "name": "自动下载"
+      },
+      "image_max_side": {
+        "name": "图像最长边"
+      },
+      "video_max_frames": {
+        "name": "最大采样帧数"
+      },
+      "self_check": {
+        "name": "自检"
+      },
+      "repair_once": {
+        "name": "修正一次"
+      },
+      "prompt_file": {
+        "name": "提示词库"
+      },
+      "system_prompt_file": {
+        "name": "系统提示词文件"
+      }
+    }
+  },
   "MiniMaxH3MultiClipWriter": {
     "display_name": "MiniMax-H3 MultiClip Writer",
     "description": "先规划故事，再为每段编写提示词。Generate 请求一次大纲，每段再请求一次。启用修复后每段可能增加一次请求。",

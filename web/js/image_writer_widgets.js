@@ -2,7 +2,7 @@ import { app } from "../../scripts/app.js";
 import { openApiProviders } from "./api_profiles_dialog.js";
 import { modelControls } from "./api_writer_models.js";
 import { apiInputSwitches } from "./api_writer_slots.js";
-import { layoutOf, startGesture, toggleReference } from "./api_writer_widgets.js";
+import { instructionDialog, layoutOf, startGesture, toggleReference } from "./api_writer_widgets.js";
 import { MARGIN, installBaseStyle, installStyle, onRefresh, repaintOn, replaceWithDom,
     renderSegments, setWidgetValue, showWidget, widgetNamed, widgetValues } from "./mmx_controls.js";
 import { previewFor, releasePreviews } from "./reference_previews.js";
@@ -25,36 +25,11 @@ function enabled(node, name) {
 }
 
 function editInstructions(node, entry, current) {
-    const state = node[STATE];
-    if (state.dialog?.open) return;
-    const dialog = document.createElement("dialog");
-    dialog.className = "mmx-image-instruction";
-    const form = document.createElement("form");
-    form.method = "dialog";
-    const label = document.createElement("label");
-    label.textContent = entry.on ? `Picture ${entry.number} instructions` : `${entry.name} instructions`;
-    const field = document.createElement("textarea");
-    field.value = current || "";
-    field.placeholder = "Use the fabric color from this picture.";
-    label.append(field);
-    const actions = document.createElement("div");
-    for (const [value, labelText] of [["save", "Save instructions"], ["cancel", "Cancel"]]) {
-        const button = document.createElement("button");
-        button.value = value;
-        button.textContent = labelText;
-        actions.append(button);
-    }
-    form.append(label, actions);
-    dialog.append(form);
-    dialog.addEventListener("close", () => {
-        if (dialog.returnValue === "save" && node.graph) writeInstruction(node, INSTRUCTIONS, entry.name, field.value, true);
-        dialog.remove();
-        delete state.dialog;
-    }, { once: true });
-    state.dialog = dialog;
-    document.body.append(dialog);
-    dialog.showModal();
-    field.focus();
+    instructionDialog(node, {
+        title: entry.on ? `Picture ${entry.number} instructions` : `${entry.name} instructions`,
+        fields: [{ label: "Instructions", value: current, placeholder: "Use the fabric color from this picture." }],
+        save: ([text]) => writeInstruction(node, INSTRUCTIONS, entry.name, text, true),
+    });
 }
 
 function render(node) {
@@ -129,13 +104,8 @@ function build(node) {
 .mmx-image-writer .mmx-instr { padding: 0; width: 100%; border: 0; border-top: 1px solid #0005; border-radius: 0; }
 .mmx-image-writer-row { display: flex; gap: 6px; min-height: 26px; }
 .mmx-image-writer-row .mmx-seg-row { flex: 1; }
-.mmx-image-writer button, .mmx-image-instruction button { cursor: pointer; }
+.mmx-image-writer button { cursor: pointer; }
 .mmx-image-writer-hint { color: var(--descrip-text, #aaa); height: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mmx-image-instruction { width: min(380px, 85vw); border-radius: 6px; border: 1px solid var(--border-color, #555);
-    color: var(--input-text, #ddd); background: var(--comfy-menu-bg, #353535); font: 12px system-ui; }
-.mmx-image-instruction textarea { display: block; width: 100%; min-height: 110px; box-sizing: border-box;
-    margin: 10px 0; background: var(--comfy-input-bg, #222); color: inherit; }
-.mmx-image-instruction form > div { display: flex; justify-content: flex-end; gap: 8px; }
 `);
     const panel = document.createElement("div");
     panel.className = "mmx-image-writer";
@@ -186,7 +156,6 @@ app.registerExtension({
             const state = this[STATE];
             state?.releaseGesture?.();
             state?.dialog?.close();
-            state?.dialog?.remove();
             releasePreviews(state?.strip);
             activeNodes.delete(this);
             return removed?.apply(this, arguments);

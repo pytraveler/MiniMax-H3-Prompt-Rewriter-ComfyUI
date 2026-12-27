@@ -1,4 +1,5 @@
 import { MULTICLIP, buildStory } from "./multiclip.js";
+import { element, frame } from "./mmx_window.js";
 import { app } from "../../scripts/app.js";
 import { editHint, installTaskRows } from "./ref_edit.js";
 import { STACK, stackAvailable, stackConnected, stackSlots } from "./refmod_stack.js";
@@ -33,7 +34,7 @@ function layoutOf(node) {
     try {
         const parsed = JSON.parse(widgetNamed(node, LAYOUT)?.value || "{}");
         return { order: Array.isArray(parsed.order) ? parsed.order : [],
-            off: Array.isArray(parsed.off) ? parsed.off : [], roles: parsed.roles || {},
+            off: Array.isArray(parsed.off) ? parsed.off : [], roles: parsed.roles || {}, subjects: parsed.subjects,
             sound: Array.isArray(parsed.sound) ? parsed.sound : [] };
     } catch {
         return { order: [], off: [], roles: {}, sound: [] };
@@ -88,60 +89,100 @@ function toggleReference(node, name) {
     });
 }
 
-function editInstruction(node, entry, withClear = false) {
-    const dialog = document.createElement("dialog");
-    dialog.className = "mmx-api-instruction";
-    const title = document.createElement("div");
-    title.textContent = `${entry.role} ${entry.number}: instructions and description`;
-    const box = document.createElement("textarea");
-    box.value = readInstructions(node, INSTRUCTIONS)[entry.name]?.text || "";
-    box.placeholder = "Keep this character's clothes, use only the lighting from this image...";
-    const label = document.createElement("div");
-    label.textContent = withClear
-        ? entry.kind === "audio" ? "Sound description (required; this checkpoint receives text for sound)"
-            : "Optional description of this reference; saved RefMod descriptions are included."
-        : "Description of this reference (required in descriptions mode; RefMods can use their saved description)";
-    const description = document.createElement("textarea");
-    const current = descriptionsOf(node)[entry.name];
-    description.value = typeof current === "string" ? current : current?.text || "";
-    description.placeholder = "Describe the visible scene, motion, or the sound actually present.";
-    const soundLabel = document.createElement("div");
-    soundLabel.textContent = withClear ? "Clip sound description (required when sound is enabled)"
-        : "Clip sound description (required when sound is included in descriptions mode)";
-    const sound = document.createElement("textarea");
-    sound.value = typeof current === "object" ? current?.sound || "" : "";
-    const hasSound = entry.kind === "video" && !entry.refmod;
-    const save = document.createElement("button");
-    save.textContent = "Save instructions";
-    save.onclick = () => {
-        writeInstruction(node, INSTRUCTIONS, entry.name, box.value, true);
-        const map = descriptionsOf(node);
-        if (description.value.trim() || sound.value.trim()) map[entry.name] = { text: description.value, sound: sound.value };
-        else delete map[entry.name];
-        widgetNamed(node, DESCRIPTIONS).value = JSON.stringify(map);
-        refresh(node);
-        graphChanged();
-        dialog.close();
-    };
-    const cancel = document.createElement("button");
-    cancel.textContent = "Cancel";
-    cancel.onclick = () => dialog.close();
-    dialog.append(title, box, label, description);
-    if (hasSound) dialog.append(soundLabel, sound);
-    const actions = document.createElement("div");
-    actions.className = "mmx-api-instruction-actions";
+export function instructionDialog(node, { title, fields, withClear, save }) {
+    const state = node[STATE];
+    if (!state || state.dialog) return;
+    installStyle("minimax-h3-instructions-style", `
+.mmxlib-panel.mmxlib-wide.mmx-instructions { width: min(620px, 94vw); }
+.mmx-instructions .mmxlib-title { flex: none; }
+.mmx-instructions-fields { display: flex; flex-direction: column; flex: 1 1 auto;
+    min-height: 0; overflow: auto; gap: 12px; padding: 4px; margin: 4px -4px 0; }
+.mmx-instructions-fields label { display: flex; flex: 1 1 auto; flex-direction: column;
+    gap: 5px; font-size: 12px; color: var(--descrip-text, #aaa); }
+.mmx-instructions-fields textarea { flex: 1 1 auto; height: 118px; line-height: 1.45; }
+.mmx-instructions .mmxlib-row { flex: none; flex-wrap: wrap; margin-top: 12px; }
+.mmx-instructions .mmx-instructions-clear { margin-right: auto; }
+`);
+    state.dialog = frame(true, {
+        sticky: true, size: "reference-instructions-" + fields.length,
+        onClose: () => { delete state.dialog; },
+    });
+    const { panel, close } = state.dialog;
+    panel.classList.add("mmx-instructions");
+    panel.setAttribute("aria-label", title);
+    const body = element("div", "mmx-instructions-fields");
+    const boxes = fields.map(({ label, value, placeholder }) => {
+        const field = element("label", "", label);
+        const box = element("textarea");
+        box.value = value || "";
+        box.placeholder = placeholder || "";
+        field.append(box);
+        body.append(field);
+        return box;
+    });
+    const actions = element("div", "mmxlib-row");
     if (withClear) {
-        const clear = document.createElement("button");
-        clear.textContent = "Clear";
-        clear.onclick = () => { box.value = ""; description.value = ""; sound.value = ""; box.focus(); };
-        actions.appendChild(clear);
+        const clear = element("button", "mmx-instructions-clear", "Clear");
+        clear.onclick = () => {
+            for (const box of boxes) box.value = "";
+            boxes[0].focus();
+        };
+        actions.append(clear);
     }
-    actions.append(save, cancel);
-    dialog.appendChild(actions);
-    dialog.addEventListener("close", () => dialog.remove(), { once: true });
-    document.body.appendChild(dialog);
-    dialog.showModal();
-    box.focus();
+    const cancel = element("button", "", "Cancel");
+    const apply = element("button", "mmxlib-go", "Save instructions");
+    cancel.onclick = close;
+    apply.onclick = () => {
+        if (node.graph) save(boxes.map((box) => box.value));
+        close();
+    };
+    actions.append(cancel, apply);
+    panel.append(element("h3", "mmxlib-title", title), body, actions);
+    // Keep keyboard navigation inside the editor, including the window size button.
+    panel.addEventListener("keydown", (event) => {
+        if (event.key !== "Tab") return;
+        const first = panel.querySelector("button");
+        if (event.target !== (event.shiftKey ? first : apply)) return;
+        event.preventDefault();
+        (event.shiftKey ? apply : first).focus();
+    });
+    boxes[0].focus();
+}
+
+function editInstruction(node, entry, withClear = false) {
+    const current = descriptionsOf(node)[entry.name];
+    const fields = [{
+        label: "Instructions",
+        value: readInstructions(node, INSTRUCTIONS)[entry.name]?.text,
+        placeholder: "Keep this character's clothes, use only the lighting from this image...",
+    }, {
+        label: withClear
+            ? entry.kind === "audio" ? "Sound description (required; this checkpoint receives text for sound)"
+                : "Optional description of this reference; saved RefMod descriptions are included."
+            : "Description of this reference (required in descriptions mode; RefMods can use their saved description)",
+        value: typeof current === "string" ? current : current?.text,
+        placeholder: "Describe the visible scene, motion, or the sound actually present.",
+    }];
+    if (entry.kind === "video" && !entry.refmod) {
+        fields.push({
+            label: withClear ? "Clip sound description (required when sound is enabled)"
+                : "Clip sound description (required when sound is included in descriptions mode)",
+            value: current?.sound,
+        });
+    }
+    const ref = entry.on ? `${entry.role} ${entry.number}` : entry.name;
+    instructionDialog(node, {
+        title: `${ref}: instructions and description`, fields, withClear,
+        save([instruction, text, sound = current?.sound || ""]) {
+            writeInstruction(node, INSTRUCTIONS, entry.name, instruction, true);
+            const map = descriptionsOf(node);
+            if (text.trim() || sound.trim()) map[entry.name] = { text, sound };
+            else delete map[entry.name];
+            widgetNamed(node, DESCRIPTIONS).value = JSON.stringify(map);
+            refresh(node);
+            graphChanged();
+        },
+    });
 }
 
 function startGesture(node, chip, role, entry, event, allowRoleChange = true) {
@@ -239,7 +280,7 @@ function render(node) {
     }
     if (!entries.length) state.strip.textContent = stackConnected(node) ? "Run Ref2VA to load the RefMod Stack chips."
         : "Connect images, video, audio or RefMods to ref_0 and the next free slot.";
-    state.renderModes?.();
+    state.renderModes?.(entries, state.strip);
     renderSegments(state.tasks, widgetValues(node, "task").map((name) => {
         const pictures = entries.filter((entry) => !entry.stack && entry.on && entry.role === "Picture").length;
         const wanted = { I2VA: 1, FL2VA: 2, L2VA: 1 }[name];
@@ -323,9 +364,6 @@ function build(node, multi) {
 .mmx-api-hint { flex: 0 0 12px; font-size: 9px; line-height: 12px; white-space: nowrap;
     overflow: hidden; text-overflow: ellipsis; color: var(--descrip-text, #aaa); }
 .mmx-api-recipient { white-space: pre-line; font: 11px system-ui, sans-serif; overflow: hidden; color: var(--input-text, #ddd); }
-.mmx-api-instruction { max-width: 420px; background: var(--comfy-menu-bg, #353535); color: var(--input-text, #ddd); border: 1px solid #666; border-radius: 6px; }
-.mmx-api-instruction textarea { display: block; width: 380px; height: 120px; margin: 10px 0; }
-.mmx-api-instruction-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
 `);
     const holder = document.createElement("div");
     holder.className = "mmx-api-refs";
@@ -400,6 +438,7 @@ app.registerExtension({
         addApiWidgetMigration(nodeType);
         const previous = nodeType.prototype.onRemoved;
         nodeType.prototype.onRemoved = function () {
+            this[STATE]?.dialog?.close();
             activeNodes.delete(this);
             return previous?.apply(this, arguments);
         };

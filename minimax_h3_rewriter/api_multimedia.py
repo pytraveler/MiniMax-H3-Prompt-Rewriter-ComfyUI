@@ -103,7 +103,7 @@ def arrange_references(supplied, raw_layout="{}", raw_instructions="{}", raw_des
     layout = _mapping(raw_layout, "reference layout")
     instructions = _slot_map(raw_instructions, "reference instructions")
     descriptions = _slot_map(raw_descriptions, "reference descriptions")
-    if set(layout) - {"order", "off", "roles", "sound"}:
+    if set(layout) - {"order", "off", "roles", "sound", "subjects"}:
         raise ContractError("Unsupported reference layout fields.")
     for key in ("order", "off", "sound"):
         names = layout.get(key, [])
@@ -111,6 +111,10 @@ def arrange_references(supplied, raw_layout="{}", raw_instructions="{}", raw_des
             not (_media_slot(name) or key == "off" and name == stacks.INPUT) for name in names
         ) or len(set(names)) != len(names):
             raise ContractError("Invalid reference layout slots.")
+    subjects = layout.get("subjects", {})
+    if not isinstance(subjects, dict) or any(not _media_slot(slot) or not isinstance(name, str)
+                                             for slot, name in subjects.items()):
+        raise ContractError("Invalid picture assignments. Check Subjects.")
     roles = layout.get("roles", {})
     if not isinstance(roles, dict) or any(not _media_slot(key)
                                          or value not in ("Picture", "Subject", "Video") for key, value in roles.items()):

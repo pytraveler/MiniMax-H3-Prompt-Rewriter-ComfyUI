@@ -52,7 +52,7 @@ class Session:
                         references=tuple(a.spec for a in assets), validation="custom" if planning else "h3",
                         response_format=self.options.response_format if self.api and not planning else "text")
 
-    async def ask(self, assets, prompt, instruction, duration, *, planning=False, last=False):
+    async def ask(self, assets, prompt, instruction, duration, *, planning=False, last=False, bindings=()):
         api_multimedia._checkpoint(_cancelled)
         job = self.job(prompt, instruction, duration, assets, planning)
         opts = self.options
@@ -84,7 +84,7 @@ class Session:
             client = ApiClient(self.profiles, authorize=SecretResolver(), deadline=opts.timeout_seconds,
                                timeout=(5., opts.timeout_seconds), images=copies.images, audios=copies.audios)
             result = await api_text.write_async(job, client, repair_once=opts.repair_once and not planning,
-                                                cancelled=_cancelled)
+                                                cancelled=_cancelled, bindings=bindings)
             info = json.loads(result.report)
             self.requests += info["requests"]
             self.notes.extend(info["notes"])
@@ -92,7 +92,7 @@ class Session:
         else:
             raw = await self._local(job, copies, self.keep or not last)
             self.requests += 1
-            reading = api_text.read_answer(job, raw)
+            reading = api_text.read_answer(job, raw, bindings=bindings)
         if reading.issues:
             self.notes.append(f"Request {self.requests}: " + checks.describe(reading.issues))
         return reading.text

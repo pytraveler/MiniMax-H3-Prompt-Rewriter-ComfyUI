@@ -155,9 +155,12 @@ def save(name: str, text: str, revision: str = "") -> str:
     return new_revision
 
 
-def template(task: str, qwen: bool, auto_download: bool) -> str:
+def template(task: str, qwen: bool, auto_download: bool, *, gemma: bool = False) -> str:
     if task not in guide_prompt.ALL_MODES:
         raise PromptFileError("Choose a MiniMax-H3 task for the default guide.")
+    if gemma:
+        from . import gemma_prompt
+        return gemma_prompt.system(task, auto_download)
     guide = guides.text(guide_prompt.GUIDE_FOR_MODE[task], auto_download)
     if qwen:
         from . import qwen_prompt

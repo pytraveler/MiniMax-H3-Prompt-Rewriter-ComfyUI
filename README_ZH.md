@@ -2,7 +2,7 @@
 
 用于生成、重写和检查 [MiniMax-H3](https://huggingface.co/MiniMaxAI/MiniMax-H3)
 结构化音视频提示词的 ComfyUI 节点包。可以选择 LightX2V LoRA、
-[完整 Qwen SFT/GGUF 检查点](docs/qwen_rewriter_ZH.md)、按 MiniMax 官方指南写作的
+[完整 Qwen SFT/GGUF 检查点](docs/qwen_rewriter_ZH.md)、[Gemma 4 Prompt Extend](#minimax-h3-gemma-prompt-extend)、按 MiniMax 官方指南写作的
 本地模型，或通过 [API Universal Writer](docs/api_writer.md) 连接已配置的
 本地服务器或远程服务。
 
@@ -64,6 +64,7 @@
 | LoRA Rewriter 27B | Qwen3.6-27B + LightX2V LoRA | 文字描述 | T2VA |
 | LoRA Rewriter 8B | Qwen3-VL-8B-Instruct + LoRA | 直接读取首尾帧图像 | T2VA, I2VA, FL2VA, L2VA |
 | LoRA Rewriter Omni | Qwen2.5-Omni-7B + LoRA | 图像；GGUF 路径还可处理视频和音频 | T2VA, I2VA, FL2VA, L2VA, Ref2VA |
+| [Gemma Prompt Extend](#minimax-h3-gemma-prompt-extend) | Gemma 4 E4B / 12B SFT, GGUF | 图像、视频采样帧和声音的文字描述 | T2VA, I2VA, FL2VA, L2VA, Ref2VA |
 | [Qwen Rewriter](docs/qwen_rewriter_ZH.md) | 完整 LightX2V Qwen3.5 9B / Qwen3.8 27B，SFT 或 GGUF | 直接读取图像和采样视频帧；声音使用文字描述 | FL2VA 检查点：T2VA, I2VA, FL2VA, L2VA；Ref2VA 检查点：Ref2VA |
 | 按指南写作的节点 | 本地指令跟随 GGUF 模型 | 由素材描述模型提供文字 | T2VA, I2VA, FL2VA, L2VA, Ref2VA |
 | [MultiClip Writer](#minimax-h3-multiclip-writer) | 本地 GGUF 或 API | 共用角色、图像、视频采样帧、音频与 RefMod | 连续片段或 LightX2V 编辑窗口 |
@@ -93,6 +94,7 @@
   - [MiniMax-H3 Prompt Rewriter 提示词重写器](#minimax-h3-prompt-rewriter-提示词重写器)
   - [MiniMax-H3 Prompt Rewriter 8B 看得见画面](#minimax-h3-prompt-rewriter-8b-看得见画面)
   - [MiniMax-H3 Prompt Rewriter Omni 看得见也听得见](#minimax-h3-prompt-rewriter-omni-看得见也听得见)
+  - [MiniMax-H3 Gemma Prompt Extend](#minimax-h3-gemma-prompt-extend)
   - [MiniMax-H3 Qwen Rewriter](#minimax-h3-qwen-rewriter)
   - [MiniMax-H3 Universal Rewriter 通用重写器](#minimax-h3-universal-rewriter-通用重写器)
   - [MiniMax-H3 Rewriter Options 重写器选项](#minimax-h3-rewriter-options-重写器选项)
@@ -451,6 +453,33 @@ token 的实测结果：
 **safetensors 路线只能看图。** ComfyUI 进程内的 Transformers 路径没有办法把一段声音
 递给模型，所以在那种底座上接一段片段或者声音会被拒绝，而不是从请求里悄悄丢掉。
 想用它们，就挑一个 GGUF 底座。
+
+### MiniMax-H3 Gemma Prompt Extend
+
+打开并运行 **14 - Expand a prompt with Gemma**，把简短的想法扩写为结构化 H3 提示词。
+同一模型支持全部五种模式。T2VA 只需文字，I2VA 连接首帧，L2VA 连接尾帧，
+FL2VA 依次连接首帧和尾帧。使用 Ref2VA 时，拖动参考素材卡片调整顺序。
+Gemma 读取视频采样帧。请通过 **+ instr** 描述声音，或使用 RefMod 中保存的描述。
+`references` 输出将原始素材传给下一个节点。
+
+**SFT（safetensors）。** 在 **Model list** 中可选择 [Wuli-art 原始模型](https://huggingface.co/Wuli-art/Gemma4-for-MiniMax-H3-Prompt-Extend/tree/main)。
+E4B 和 12B 均提供 BF16、FP8 scaled 和 INT8。请使用支持 Gemma 4 文本生成的 ComfyUI 版本。
+单个文件已包含视觉模块。节点会复用 `models/text_encoders/` 和 `models/LLM/` 中的文件。
+开启 `auto_download` 后，节点仅将选中的模型下载到 `models/LLM/`。
+`gpu_layers` 和 `llama_backend` 仅适用于 GGUF。
+
+**GGUF。** 在 **Model list** 中选择 [E4B](https://huggingface.co/pytraveler/MiniMax-H3-Prompt-Extend-Gemma4-E4B-GGUF) 或 [12B](https://huggingface.co/pytraveler/MiniMax-H3-Prompt-Extend-Gemma4-12B-GGUF)。
+两者均提供 Q3_K_M、Q4_K_M、Q5_K_M、Q6_K 和 Q8_0。默认的 E4B Q5_K_M 连同投影器共占
+6.71 GB。开启 `auto_download` 后，节点会将所选 GGUF 和配套的 `mmproj` 下载到
+`models/LLM/<仓库名>/`。即使使用 T2VA，也请将两个文件放在一起。E4B 和 12B 各有自己的投影器，同一模型的不同量化版本共用一个投影器。
+
+连接 **MiniMax-H3 Gemma Prompt Extend Options** 可调整思考、采样、内存、视频取帧和系统提示词。
+首次使用时，节点会将对应的 [Wuli-art](https://huggingface.co/Wuli-art/Gemma4-for-MiniMax-H3-Prompt-Extend/tree/5b026a984e3483aa8b773c755a49dcb11dab7399) 工作流缓存到 `<ComfyUI user>/minimax_h3_rewriter/guides/`。
+若需离线使用，请将 Ref2VA 所需的 `minimax_h3_gemma4_pe_ref2va.json` 和其他四种模式所需的
+`minimax_h3_gemma4_pe_fl2va.json` 放入该目录。节点会校验文件并仅提取系统指令。
+也可以用自定义系统提示词替换默认指令。
+
+![Gemma Prompt Extend、选项节点和生成的 H3 提示词](docs/gemma_prompt_extend.png)
 
 ### MiniMax-H3 Qwen Rewriter
 
@@ -814,7 +843,7 @@ GGUF，架构是什么都行。这里没有哪样东西非得是 Qwen3.6-27B，�
 最短的入口是 [Guide Prompt](#minimax-h3-guide-prompt-any-llm-指南提示词)，它把原版
 的系统提示词从一个输出交到你手上。拿走、改掉、再接回来。
 
-**保存系统提示词。** 在 Rewriter Options、API Writer Options 或 Qwen Rewriter Options 中
+**保存系统提示词。** 在 Rewriter Options、API Writer Options、Qwen Rewriter Options 或 Gemma Prompt Extend Options 中
 打开 **System prompts...**。可以新建、导入 UTF-8 编码的 `.md` 或 `.txt` 文件，或者选择任务，
 通过 **Copy default guide** 复制并编辑默认指南。点击 **Save and select** 会将文件保存到
 `<ComfyUI user>/minimax_h3_rewriter/system_prompts`，并在 `system_prompt_file` 中选中。
@@ -863,16 +892,44 @@ Audio 1: voice-timbre reference for the woman — low, unhurried, slight rasp
 [MiniMax-H3 Reference Caption](#minimax-h3-reference-caption-参考素材描述)
 直接从素材本身替你写出这几行。
 
-**Ref2VA 编辑模式。** **Standard** 沿用常规提示词写法。**Motion Transfer**
-保留图片中的人物和场景，按视频中的动作和节奏编写提示词。**Character Replacement**
-替换指定人物，保留视频的场景、运镜和表演。两种编辑模式都使用第一个启用的视频和至少一张图片。
-在这个纯文本节点的 `reference_assets` 中，分别用以 `Video 1:` 和 `Picture 1:` 开头的两行描述素材。
+**Ref2VA 编辑模式。** **Standard** 用于常规参考生成。四种编辑模式均需要第一个启用的视频和至少一张图片。
+在这个纯文本节点的 `reference_assets` 中，用 `Video 1:` 和 `Picture 1:` 分行描述素材。
 
-Universal Writer、API Universal Writer、Qwen Rewriter 和 Universal Rewriter 的 Omni
-选项卡在选择 Ref2VA 后也会显示这个切换栏。Prompt Rewriter Omni 中对应的任务是 REF2AV。
-点击图片缩略图上的 **+ instr** 可以指定要替换的人物，例如“递出围巾的舞者”。
-节点按照 [LightX2V 编辑指南](https://github.com/ModelTC/LightX2V/blob/main/.agents/skills/h3-video-edit/SKILL.md)
-输出一条完整的提示词。视频生成器需要单独配置。
+| 模式 | 提示词中的要求 |
+|---|---|
+| Motion Transfer | 保留图片中的人物和场景，按视频中的动作和节奏编写提示词。 |
+| Character Replacement | 替换选定的人物，保留视频的场景、运镜和表演。 |
+| Subject Replacement | 替换指定的物品、服装、人物或地点。保留其他元素、动作时序和物品接触关系。 |
+| Creative Remake | 使用新的人物、产品或布景重拍，沿用原片的节奏、运镜和转场。 |
+
+**替换人物时的服装来源。** 在 **Character Replacement** 中，**Clothes** 默认为 **From picture**，
+沿用旧工作流的行为，使用新人物图片中的服装。选择 **From video** 可保留第一个视频中
+每位人物原有的服装和配饰，图片只提供面部、发型和体型。MultiClip Writer 会在大纲和每个片段中使用此设置。
+
+![Character Replacement 的服装来源设为 From video](docs/character_clothing.png)
+
+通过 API 调用时，图片服装对应的 `edit_mode` 值为 `Character Replacement`，
+视频服装则使用 `Character Replacement (clothing from video)`。
+
+Universal Writer、API Universal Writer、Qwen Rewriter、Gemma Prompt Extend、MultiClip Writer
+和 Universal Rewriter 的 Omni 选项卡均在 Ref2VA 下提供这些控件。Prompt Rewriter Omni 中请选择 REF2AV。
+
+**把多张图片绑定到同一主体。** 每个角度都保留独立的 `pic`。打开 **Subjects...**，给第一张图填写简短的主体名称，
+例如 `green bag`，然后在其他角度的 **Reuse name** 中选取同名项，点击 **Apply**。
+每张图保留自己的图片编号，卡片上会显示相同的主体编号，如 **S2**。
+如果第一张图是人像，第二、三张是同一个包的不同角度，节点会要求模型写出
+`<Subject 2> is the green bag from <Picture 2> and <Picture 3>.`
+不同物品应使用不同名称。留空时由模型自动分配。
+
+![在 Subjects 窗口中把两张红色图片绑定到 Subject 2](docs/ref_subjects.png)
+
+名称跟随输入端口。拖动或停用卡片时，启用的组按首次出现顺序重新编号，已有的 `subj` 编号会保留。
+**Standard** 模式允许在无视频时分组。若模型遗漏绑定，H3 自检会发出警告。
+MultiClip Writer 在大纲、每个窗口和单独重写片段时都使用相同的绑定。
+
+节点遵循 [LightX2V 提示词指南](https://github.com/ModelTC/LightX2V/blob/main/.agents/skills/h3-video-edit/SKILL.md)。
+视频生成器需要单独配置。向 LightX2V 提交[完整提示词](https://github.com/ModelTC/LightX2V/blob/main/scripts/minimax_h3/README.md#map-pictures-to-subjects)时，
+`subject_definitions` 已包含绑定信息，请省略 `--reference_roles`。
 
 ### MiniMax-H3 MultiClip Writer
 
@@ -888,7 +945,7 @@ Universal Writer、API Universal Writer、Qwen Rewriter 和 Universal Rewriter �
 
 - **Local GGUF** 使用 `writer_model` 处理文本或描述，使用带投影器的视觉模型 `caption_model` 读取图片或视频采样帧。通过 **+ instr** 填写声音描述。将 Rewriter Options 连接到 `local_options`。
 - **API Writer** 使用选定的配置和模型。将 API Writer Options 连接到 `options`。大纲需要文本输出。每次请求都会将指令、需求及相关参考素材或描述发送给提供商。**大纲一次，每个片段再请求一次**。可选的自动修复可能为每段额外请求一次。`report` 包含请求数、帧范围和检查结果。
-- 自定义系统提示词或文件会替换片段写作指南。大纲仍采用 JSON 格式。使用 RefMod、Motion Transfer 或 Character Replacement 时选择 **Ref2VA**。第一个启用的 Video 驱动动作，可连接 VIDEO 或标为 Video 的图像批次。其余素材保留各自的角色。
+- 自定义系统提示词或文件会替换片段写作指南。大纲仍采用 JSON 格式。使用 RefMod 或四种编辑模式时选择 **Ref2VA**。第一个启用的 Video 驱动动作，可连接 VIDEO 或标为 Video 的图像批次。其余素材保留各自的角色。
 - **LongMedia Planner** 将 `global_prompt` 和 `multiclip_prompt` 接到 [Planner](https://github.com/vizart-vj/ComfyUI-MiniMax-H3-LongMedia) 的同名输入，打开 Auto Import Prompt 并核对卡片数量。Planner 保留已有时长和种子。旧版标题格式请选择 **LongMedia 0.4.40**。启用 `external_cameras` 可要求模型将镜头控制交给 Cameras。
 - 如需传递时长，将 `storyboard` 接到 **MiniMax-H3 LongMedia Plan**，再将 `clip_plan` 接到 Cameras 或 Setup。安装 LongMedia 后才会出现此节点。帧对齐和拼接由 LongMedia 负责。**Generic MultiClip** 输出带片段标题的文本。
 - **LightX2V Windows** 从 Video 1 获取时长，最长 600 秒。按照 [LightX2V 的规则](https://github.com/ModelTC/LightX2V/blob/main/.agents/skills/h3-video-edit/SKILL.md#write-across-five-frame-overlaps)，剩余帧数超过 141 时使用 124 帧窗口，每次前进 119 帧。`window_prompts` 是包含完整提示词 JSON 数组的字符串。传入运行器之前请解析为数组。窗口时长固定。native 模式对每个区间分别采样，descriptions 模式使用你对整段视频的文字描述。
@@ -1652,27 +1709,20 @@ token 活得下来。
 每次运行之后被手打进去，又在下一次运行时丢掉。这是整条流水线上唯一一处要手改成品
 文本的地方，也是提示词里唯一无法重新生成的部分。
 
-一行就是一个适配器：一个抓手、一个勾、一个你自己看的名字、会原样进入提示词的那些词、
-一个说明它们去哪儿的短标记，以及一个删掉这一行的叉。一行里可以放好几个词，用逗号隔开 ——
-带不止一个触发词的适配器要的正是这个；它们是一个一个地检查、一个一个地放进去的，
-所以一行永远不会只重复一半。要去提示词不同部位的触发词，要用不同的行。
+每行对应一个 LoRA，名称仅供自己查看。默认按逗号拆分触发词，只添加缺少的词。
+拖动左侧手柄可以调整插入顺序。
 
-拽住抓手就能把一行挪走。次序不是装饰：同一个放置档位上的几行，是按清单里的先后写进
-提示词的，读起来也就是那个先后。
+若 LoRA 对前缀格式有严格要求，请勾选 **Exact**。节点会整行插入，保留大小写、标点和空格，
+包括末尾的空格。例如，输入 `Motion,` 并在后面加一个空格，选择 `body` 后描述将以
+`Motion, A cat walks...` 开头，不会多出句号。再次运行时按完整字符串精确匹配。
+通过 API 调用时，在对应行设置 `"exact": true`。
 
-![MiniMax-H3 LoRA 触发词节点，旁边一个 Show Any 节点。标题栏上方有两个徽标：节点包自己的那个，和一个写着 “bypass” 的灰色徽标。右侧从上到下三个输出 —— prompt（接到另一个节点去了）、added 和 findings。它们下面的文本框里是一段三个字段的 T2VA 提示词：integrated_multimodal_description: A cat walks along a fence at dusk、overall_soundscape: Wind in the grass、non_diegetic_music: N/A。再下面是清单的两行。每一行都是一个拖拽抓手、一个打了白勾的绿色复选框、一个放名字的输入框、一个更宽的放词的输入框、一个放置标记和一个叉：“Facial realism” 里放着 “ohwx face”，标记是 body；“Neon” 里放着 “neon glow, wet asphalt”，标记是 top。两个标记排成一列，两对输入框也是。它们下面一行写着 “2 on of 2”，再下面 bypass 小部件写着 false，然后是一个通栏按钮 “add a trigger”。Show Any 节点显示着结果：第一行孤零零一个 “neon glow, wet asphalt”，一个空行，然后 integrated_multimodal_description 以 “ohwx face.” 开头、接着才是那句话，而 overall_soundscape 和 non_diegetic_music 原样不动](docs/node_lora_triggers.png)
-
-*两行、两个档位、一趟跑完。`ohwx face` 把描述打开了 —— 在标签之后、散文之前，正是
-一个来自标注前缀的触发词受训时所处的位置 —— 而第二行一次带着两个触发词去了顶上，
-它们是分开检查、分开写进去的。为此并不需要拿走任何东西：把同一段文本再跑一遍，
-`added` 会是空的，因为两个词都已经在里面了。放置标记排成固定的一列，正是它让每一行
-的输入框都从同一个像素开始、到同一个像素结束；拽住某一行的抓手，就能改变它们被写进去
-的先后。*
+![LoRA Triggers 和 Preview as Text。第一行使用 Exact 在描述开头插入前缀，第二行在提示词顶部添加两个触发词。](docs/node_lora_triggers.png)
 
 | 输入 | 用来做什么 |
 |---|---|
 | `prompt` | 要把词放进去的那段提示词 —— 某个写作节点的输出、精简器的输出、加载进来的一个文件，或者手打的东西。除了放进去的那些词，它是一个字符不差地穿过去的。 |
-| `triggers` | 那份清单。一个抓手、一个勾、一个名字、那些词、放置标记、一个叉；下面的按钮加一行。跟工作流一起存下来。 |
+| `triggers` | 包含名称、触发词、Exact 开关和插入位置的列表，随工作流保存。 |
 | `bypass` | 让 `prompt` 直接穿过去，什么都不加。文字进来什么样出去就什么样；`added` 和 `findings` 返回空。这个开关像写作节点那样，在节点标题栏上有一个徽标。 |
 
 | 输出 | 是什么 |
@@ -1682,7 +1732,7 @@ token 活得下来。
 | `findings` | 节点做了什么、注意到什么，一行一条。没什么可说时它是空的。 |
 
 如果是通过 API 而不是界面来驱动它：这个小部件收界面写出来的那种
-`{name, words, where, on}` 对象的 JSON 数组 —— 另外还收两种更省事的写法，因为那是
+`{name, words, where, on, exact}` 对象的 JSON 数组 —— 另外还收两种更省事的写法，因为那是
 任何人最先会写的东西。一个普通的字符串数组会被读成一份触发词清单；根本不是 JSON 的
 一段文本，会被读成一行的那些词。
 
@@ -1727,7 +1777,7 @@ token 是事先就知道的字符串，所以那个节点能在放进去之前�
 
 所以这里的规矩是另一条 —— 检查在不在，而不是拿走：
 
-- 已经在文本里的词**不会被放第二遍** —— 按词边界匹配、不分大小写，所以 `man` 不会
+- 已经在文本里的词**不会被放第二遍** —— 按词边界匹配，默认不分大小写，所以 `man` 不会
   在 `woman` 里被找到，而 `Ohwx man` 算作 `ohwx man`。这件事会写进 `findings`。
 - **去掉勾，只是不再添加。它不会拿走。** 那个词很可能本来就是写作节点写的，而删掉
   别人的词不是这个节点该做的决定。
@@ -1966,15 +2016,15 @@ Universal Writer.rewritten_prompt   -> MiniMax-H3 Reference Encode.prompt
 **MiniMax-H3 Reference Adapter** 的 `mods`，再按同样的方式连接适配器的
 `refmod_stack`。Fantastic 的权重 2.7 会保留为三个组件，强度依次为 1、1 和 0.7。
 
-在 Universal Writer、API Universal Writer、Qwen Rewriter 或 Universal Rewriter
+在 Universal Writer、API Universal Writer、Qwen Rewriter、Gemma Prompt Extend 或 Universal Rewriter
 的 Omni 标签中选择 Ref2VA。Prompt Rewriter Omni 将此任务称为 Ref2AV。
 生成提示词前可开启 `bypass` 运行一次以显示参考素材卡片。输入端的复选框控制整个集合。
 每张卡片都可以与普通参考素材一起排序、单独启用或关闭，以及编辑指令。
-合并后的参考素材最多有九张图片、三段视频和三段独立音频。API Universal Writer
-和 Qwen Rewriter 另有十二个参考素材的总数限制，并遵循所选模型的限制。
+合并后的参考素材最多有九张图片、三段视频和三段独立音频。API Universal Writer、
+Qwen Rewriter 和 Gemma Prompt Extend 另有十二个参考素材的总数限制，并遵循所选模型的限制。
 
 若文件没有保存画面，请将 H3 视频 VAE 连接到 `vae`。需要让编写器读取声音时，请将
-H3 音频 VAE 连接到 `audio_vae`。Qwen Rewriter 使用 **+ instr** 或 RefMod 中保存的声音描述。
+H3 音频 VAE 连接到 `audio_vae`。Qwen Rewriter 和 Gemma Prompt Extend 使用 **+ instr** 或 RefMod 中保存的声音描述。
 Reference Encode 使用 RefMod 的 latent 和强度构建条件。
 
 连接视频 VAE 并运行一次后，节点和素材库会使用首帧缩略图，重启 ComfyUI 后也能直接查看。

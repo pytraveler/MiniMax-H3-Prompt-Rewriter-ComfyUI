@@ -213,3 +213,33 @@ def test_picture_tasks(run, task, count):
     invoke(**data, task=task, media_mode="descriptions", reference_descriptions=json.dumps({k: "Park" for k in data}))
     assert all(f"task: {task}" in call[1]["content"] for call in calls)
     assert all("Park" in call[1]["content"] for call in calls)
+
+
+@pytest.mark.parametrize("mode", [ref_edit.SUBJECT, ref_edit.REMAKE, ref_edit.REPLACE, ref_edit.KEEP_CLOTHING])
+def test_shared_picture_roles_reach_outline_windows_and_redo(run, mode):
+    torch = pytest.importorskip("torch")
+    invoke, calls = run
+    frames = torch.zeros(240, 32, 32, 3)
+    args = dict(ref_0=frames, ref_1=frames[:1], ref_2=frames[:1], task="Ref2VA", edit_mode=mode,
+                target=mc.WINDOWS, media_mode="descriptions",
+                reference_layout='{"roles":{"ref_0":"Video"},"subjects":{"ref_1":"the bag","ref_2":"the bag"}}',
+                reference_descriptions='{"ref_0":"Walk","ref_1":"Front","ref_2":"Side"}')
+    generated = invoke(**args)
+    assert len(calls) == 3
+    assert "one JSON object" in calls[0][0]["content"] and mode in calls[0][1]["content"]
+    assert "subject_definitions" not in calls[0][1]["content"]
+    redone = invoke(**args, action=mc.REDO, board=generated[0], clip_index=2)
+    assert len(calls) == 4 and json.loads(redone[3])[0] == json.loads(generated[3])[0]
+    for request in calls:
+        assert "<Subject 1> is the bag from <Picture 1> and <Picture 2>." in request[1]["content"]
+    assert all(mode in request[0]["content"] for request in calls[1:])
+
+
+def test_grouping_pictures_alone_does_not_require_a_driver(run):
+    torch = pytest.importorskip("torch")
+    invoke, calls = run
+    pic = torch.zeros(1, 32, 32, 3)
+    invoke(task="Ref2VA", ref_0=pic, ref_1=pic, media_mode="descriptions",
+           reference_layout='{"subjects":{"ref_0":"a bag","ref_1":"a bag"}}',
+           reference_descriptions='{"ref_0":"Front","ref_1":"Side"}')
+    assert all("<Subject 1> is a bag from <Picture 1> and <Picture 2>." in pair[1]["content"] for pair in calls)

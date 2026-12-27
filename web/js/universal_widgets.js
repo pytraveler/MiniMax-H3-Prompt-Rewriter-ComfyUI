@@ -84,7 +84,7 @@ function readLayout(node) {
         return Array.isArray(found) ? found.filter((n) => typeof n === "string") : [];
     };
     return {
-        order: names("order"),
+        subjects: parsed.subjects, order: names("order"),
         off: names("off"),
         roles: parsed.roles && typeof parsed.roles === "object" ? { ...parsed.roles } : {},
         sound: names("sound"),
@@ -93,6 +93,7 @@ function readLayout(node) {
 
 function writeLayout(node, layout) {
     const kept = {};
+    if (layout.subjects) kept.subjects = layout.subjects;
     if (layout.order.length) kept.order = layout.order;
     if (layout.off.length) kept.off = layout.off;
     const settled = new Set(
@@ -309,6 +310,7 @@ function renderStrip(node) {
     if (!strip || node[STATE].dragging) return;
 
     const entries = arranged(node);
+    node[STATE].entries = entries;
     node[STATE].chipCount = entries.length;
     const hint = node[STATE].hint;
 
@@ -357,7 +359,7 @@ function redraw(node) {
     if (!node[STATE]) return;
     renderStrip(node);
     renderTasks(node);
-    node[STATE].renderModes?.();
+    node[STATE].renderModes?.(node[STATE].entries, node[STATE].strip);
     renderRatios(node, node[STATE].ratios, RESOLUTION);
     applyDurationCeiling(node);
     node.setDirtyCanvas?.(true, true);

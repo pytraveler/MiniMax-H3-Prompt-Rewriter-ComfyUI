@@ -260,14 +260,16 @@ class MiniMaxH3ApiUniversalWriter:
             raise ContractError("Invalid API seed.")
         if not isinstance(system_prompt, str) or not isinstance(prompt, str) or not prompt.strip():
             raise ContractError("The system prompt must be text and the original prompt must not be empty.")
-        edit = ref_edit.instructions(task, edit_mode, (one.spec.role for one in assets), unique_id)
+        edit = ref_edit.instructions(task, edit_mode, (a.spec.role for a in assets), unique_id)
+        bindings = ref_edit.bindings(task, reference_layout, ((a.spec.slot, a.spec.role) for a in assets), unique_id)
         system_prompt = system_prompts.resolve(system_prompt, settings.system_prompt_file, unique_id)
         if type(auto_download_guide) is not bool or type(repair_once) is not bool:
             raise ContractError("Invalid API writer options.")
         profiles = api_config.load_profiles()
         profile = effective_profile(profiles.resolve(profile_id), model)
         given["model"] = profile.model
-        job = make_job(profile_id=profile_id, task=task, prompt=prompt, guide="Guide pending local retrieval.",
+        job = make_job(profile_id=profile_id, task=task, prompt=ref_edit.with_bindings(prompt, bindings, edit_mode),
+                       guide="Guide pending local retrieval.",
                        model=model,
                        system_prompt=system_prompt, validation=validation,
                        aspect_ratio=resolution, duration=duration, response_format=response_format,
@@ -299,7 +301,8 @@ class MiniMaxH3ApiUniversalWriter:
                 job = replace(job, system_prompt=ref_edit.extend(job.system_prompt, edit))
             progress.text("Writing through the selected API profile", force=True)
             with reasoning.capture(unique_id, NODE, profile.model, extra_pnginfo):
-                written = await write_async(job, client, repair_once=repair_once, cancelled=_cancelled)
+                written = await write_async(job, client, repair_once=repair_once, cancelled=_cancelled,
+                                            bindings=bindings)
         except ApiError as error:
             if error.code != "cancelled":
                 raise

@@ -409,6 +409,146 @@
       "note": "same modalities, better prose; step up when the 3B's captions are too plain"
     }
   ],
+  "gemma_extend": [
+    {
+      "name": "Gemma 4 E4B Prompt Extend Q5_K_M",
+      "repo": "pytraveler/MiniMax-H3-Prompt-Extend-Gemma4-E4B-GGUF",
+      "format": "gguf",
+      "file": "MiniMax-H3-Prompt-Extend-Gemma4-E4B-Q5_K_M.gguf",
+      "mmproj": "mmproj-MiniMax-H3-Prompt-Extend-Gemma4-E4B-F16.gguf",
+      "download_gb": 6.71,
+      "note": "All tasks, including the shared E4B projector."
+    },
+    {
+      "name": "Gemma 4 E4B Prompt Extend Q4_K_M",
+      "repo": "pytraveler/MiniMax-H3-Prompt-Extend-Gemma4-E4B-GGUF",
+      "format": "gguf",
+      "file": "MiniMax-H3-Prompt-Extend-Gemma4-E4B-Q4_K_M.gguf",
+      "mmproj": "mmproj-MiniMax-H3-Prompt-Extend-Gemma4-E4B-F16.gguf",
+      "download_gb": 6.29,
+      "note": "All tasks, including the shared E4B projector."
+    },
+    {
+      "name": "Gemma 4 E4B Prompt Extend Q3_K_M",
+      "repo": "pytraveler/MiniMax-H3-Prompt-Extend-Gemma4-E4B-GGUF",
+      "format": "gguf",
+      "file": "MiniMax-H3-Prompt-Extend-Gemma4-E4B-Q3_K_M.gguf",
+      "mmproj": "mmproj-MiniMax-H3-Prompt-Extend-Gemma4-E4B-F16.gguf",
+      "download_gb": 6.08,
+      "note": "All tasks, including the shared E4B projector."
+    },
+    {
+      "name": "Gemma 4 E4B Prompt Extend Q6_K",
+      "repo": "pytraveler/MiniMax-H3-Prompt-Extend-Gemma4-E4B-GGUF",
+      "format": "gguf",
+      "file": "MiniMax-H3-Prompt-Extend-Gemma4-E4B-Q6_K.gguf",
+      "mmproj": "mmproj-MiniMax-H3-Prompt-Extend-Gemma4-E4B-F16.gguf",
+      "download_gb": 7.16,
+      "note": "All tasks, including the shared E4B projector."
+    },
+    {
+      "name": "Gemma 4 E4B Prompt Extend Q8_0",
+      "repo": "pytraveler/MiniMax-H3-Prompt-Extend-Gemma4-E4B-GGUF",
+      "format": "gguf",
+      "file": "MiniMax-H3-Prompt-Extend-Gemma4-E4B-Q8_0.gguf",
+      "mmproj": "mmproj-MiniMax-H3-Prompt-Extend-Gemma4-E4B-F16.gguf",
+      "download_gb": 8.96,
+      "note": "All tasks, including the shared E4B projector."
+    },
+    {
+      "name": "Gemma 4 12B Prompt Extend Q5_K_M",
+      "repo": "pytraveler/MiniMax-H3-Prompt-Extend-Gemma4-12B-GGUF",
+      "format": "gguf",
+      "file": "MiniMax-H3-Prompt-Extend-Gemma4-12B-Q5_K_M.gguf",
+      "mmproj": "mmproj-MiniMax-H3-Prompt-Extend-Gemma4-12B-F32.gguf",
+      "download_gb": 8.76,
+      "note": "All tasks, including the shared 12B projector."
+    },
+    {
+      "name": "Gemma 4 12B Prompt Extend Q4_K_M",
+      "repo": "pytraveler/MiniMax-H3-Prompt-Extend-Gemma4-12B-GGUF",
+      "format": "gguf",
+      "file": "MiniMax-H3-Prompt-Extend-Gemma4-12B-Q4_K_M.gguf",
+      "mmproj": "mmproj-MiniMax-H3-Prompt-Extend-Gemma4-12B-F32.gguf",
+      "download_gb": 7.59,
+      "note": "All tasks, including the shared 12B projector."
+    },
+    {
+      "name": "Gemma 4 12B Prompt Extend Q3_K_M",
+      "repo": "pytraveler/MiniMax-H3-Prompt-Extend-Gemma4-12B-GGUF",
+      "format": "gguf",
+      "file": "MiniMax-H3-Prompt-Extend-Gemma4-12B-Q3_K_M.gguf",
+      "mmproj": "mmproj-MiniMax-H3-Prompt-Extend-Gemma4-12B-F32.gguf",
+      "download_gb": 6.3,
+      "note": "All tasks, including the shared 12B projector."
+    },
+    {
+      "name": "Gemma 4 12B Prompt Extend Q6_K",
+      "repo": "pytraveler/MiniMax-H3-Prompt-Extend-Gemma4-12B-GGUF",
+      "format": "gguf",
+      "file": "MiniMax-H3-Prompt-Extend-Gemma4-12B-Q6_K.gguf",
+      "mmproj": "mmproj-MiniMax-H3-Prompt-Extend-Gemma4-12B-F32.gguf",
+      "download_gb": 10.0,
+      "note": "All tasks, including the shared 12B projector."
+    },
+    {
+      "name": "Gemma 4 12B Prompt Extend Q8_0",
+      "repo": "pytraveler/MiniMax-H3-Prompt-Extend-Gemma4-12B-GGUF",
+      "format": "gguf",
+      "file": "MiniMax-H3-Prompt-Extend-Gemma4-12B-Q8_0.gguf",
+      "mmproj": "mmproj-MiniMax-H3-Prompt-Extend-Gemma4-12B-F32.gguf",
+      "download_gb": 12.88,
+      "note": "All tasks, including the shared 12B projector."
+    },
+    {
+      "name": "Gemma 4 E4B Prompt Extend SFT BF16",
+      "repo": "Wuli-art/Gemma4-for-MiniMax-H3-Prompt-Extend",
+      "format": "safetensors",
+      "file": "gemma4_e4b_h3_pe_bf16.safetensors",
+      "download_gb": 15.91,
+      "note": "Wuli-art original. ComfyUI loads this single file with vision included."
+    },
+    {
+      "name": "Gemma 4 E4B Prompt Extend SFT FP8 scaled",
+      "repo": "Wuli-art/Gemma4-for-MiniMax-H3-Prompt-Extend",
+      "format": "safetensors",
+      "file": "gemma4_e4b_h3_pe_fp8_scaled.safetensors",
+      "download_gb": 12.02,
+      "note": "Wuli-art original. ComfyUI loads this single file with vision included."
+    },
+    {
+      "name": "Gemma 4 E4B Prompt Extend SFT INT8",
+      "repo": "Wuli-art/Gemma4-for-MiniMax-H3-Prompt-Extend",
+      "format": "safetensors",
+      "file": "gemma4_e4b_h3_pe_int8.safetensors",
+      "download_gb": 12.02,
+      "note": "Wuli-art original. ComfyUI loads this single file with vision included."
+    },
+    {
+      "name": "Gemma 4 12B Prompt Extend SFT BF16",
+      "repo": "Wuli-art/Gemma4-for-MiniMax-H3-Prompt-Extend",
+      "format": "safetensors",
+      "file": "gemma4_12b_h3_pe_bf16.safetensors",
+      "download_gb": 23.95,
+      "note": "Wuli-art original. ComfyUI loads this single file with vision included."
+    },
+    {
+      "name": "Gemma 4 12B Prompt Extend SFT FP8 scaled",
+      "repo": "Wuli-art/Gemma4-for-MiniMax-H3-Prompt-Extend",
+      "format": "safetensors",
+      "file": "gemma4_12b_h3_pe_fp8_scaled.safetensors",
+      "download_gb": 13.01,
+      "note": "Wuli-art original. ComfyUI loads this single file with vision included."
+    },
+    {
+      "name": "Gemma 4 12B Prompt Extend SFT INT8",
+      "repo": "Wuli-art/Gemma4-for-MiniMax-H3-Prompt-Extend",
+      "format": "safetensors",
+      "file": "gemma4_12b_h3_pe_int8.safetensors",
+      "download_gb": 13.02,
+      "note": "Wuli-art original. ComfyUI loads this single file with vision included."
+    }
+  ],
   "qwen_rewriters": [
     {
       "name": "Qwen3.5 9B FL2VA SFT",

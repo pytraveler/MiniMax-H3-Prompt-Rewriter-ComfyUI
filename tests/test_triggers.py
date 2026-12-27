@@ -78,6 +78,64 @@ def test_a_plain_array_of_strings_is_read_as_words():
     assert first.where == triggers.BODY and first.on is True
 
 
+@pytest.mark.parametrize("word", ["Motion, ", " A,  B,  ", "Anim2D", "<stop>!", "v.2+  (Aa), "])
+def test_exact_prefix_survives_parsing_and_repeated_runs(word):
+    rows = triggers.entries(json.dumps([{"words": word, "exact": True}]))
+    assert rows[0].pieces == (word,)
+    text, added, _ = triggers.insert(PROMPT, rows)
+    prefix = word if word.endswith(" ") else word + " "
+    assert text == PROMPT.replace("A cat", prefix + "A cat")
+    assert added == (word,)
+    assert triggers.insert(text, rows)[:2] == (text, ())
+
+
+@pytest.mark.parametrize("where", triggers.PLACEMENTS)
+def test_exact_at_each_placement(where):
+    phrase = "Stop Motion,  "
+    rows = triggers.entries([{"where": where, "words": phrase, "exact": True}])
+    text, added, _ = triggers.insert(REF_PROMPT, rows)
+    assert added == (phrase,) and text.count(phrase) == 1
+    assert triggers.insert(text, rows)[:2] == (text, ())
+    assert triggers.insert("", rows)[:2] == (phrase, (phrase,))
+
+
+def test_exact_uses_literal_case_spacing_and_word_boundaries():
+    rows = triggers.entries([{"words": "Blue  Sky, ", "exact": True}] * 2)
+    for different in ["blue  sky, ", "Blue Sky, ", "Blue  Sky.", "NotBlue  Sky, "]:
+        text, added, _ = triggers.insert(different + PLAIN, rows)
+        assert added == ("Blue  Sky, ",)
+        assert text.startswith("Blue  Sky, ") and text.endswith(PLAIN)
+        assert not triggers.insert(text, rows)[1]
+    assert not triggers.insert("Blue  Sky, " + PLAIN, rows)[1]
+
+
+def test_exact_and_standard_share_a_section_without_extra_punctuation():
+    rows = triggers.entries([{"words": "Move, ", "exact": True}, "red, green", {"words": "FX, ", "exact": True}])
+    text, added, _ = triggers.insert(PROMPT, rows)
+    assert added == ("Move, ", "red", "green", "FX, ")
+    assert triggers.join_words(added) == "Move, red, green, FX, "
+    assert text == PROMPT.replace("A cat", "Move, red, green, FX, A cat")
+    assert not triggers.insert(text, rows)[1]
+    text, _, _ = triggers.insert(PROMPT, rows[:2])
+    assert "Move, red, green. A cat" in text
+
+
+def test_exact_is_opt_in_and_respects_disabled_and_blank_rows():
+    rows = triggers.entries([{"words": " no,  thanks, ", "exact": False},
+                             {"words": "Off, ", "exact": True, "on": False},
+                             {"words": "   ", "exact": True}])
+    assert len(rows) == 2 and not rows[0].exact
+    assert triggers.insert(PROMPT, rows)[:2] == triggers.insert(PROMPT, [row("no, thanks")])[:2]
+
+
+def test_end_placement_keeps_trailing_space_of_an_exact_trigger_in_the_last_field():
+    rows = triggers.entries([{"words": "Motion, ", "exact": True},
+                             {"words": "end marker", "where": triggers.END}])
+    text, _, _ = triggers.insert("detailed_description:", rows)
+    assert text == "detailed_description: Motion, \n\nend marker"
+    assert triggers.insert(text, rows)[:2] == (text, ())
+
+
 def test_text_that_is_not_json_at_all_is_one_rows_words():
     only, = triggers.entries("ohwx man, neon city")
     assert only.words == "ohwx man, neon city"

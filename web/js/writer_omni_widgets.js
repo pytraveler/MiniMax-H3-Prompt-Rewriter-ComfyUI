@@ -80,11 +80,12 @@ function readLayout(node) {
         const found = parsed[key];
         return Array.isArray(found) ? found.filter((n) => typeof n === "string") : [];
     };
-    return { order: names("order"), off: names("off"), sound: names("sound") };
+    return { subjects: parsed.subjects, order: names("order"), off: names("off"), sound: names("sound") };
 }
 
 function writeLayout(node, layout) {
     const kept = {};
+    if (layout.subjects) kept.subjects = layout.subjects;
     if (layout.order.length) kept.order = layout.order;
     if (layout.off.length) kept.off = layout.off;
     const notClips = new Set(
@@ -287,6 +288,7 @@ function renderStrip(node) {
     if (!strip || node[STATE].dragging) return;
 
     const entries = arranged(node);
+    node[STATE].entries = entries;
     node[STATE].chipCount = entries.length;
     node[STATE].withInstructions = entries.some((entry) => entry.stack);
     const hint = node[STATE].hint;
@@ -352,7 +354,7 @@ function redraw(node) {
     if (!node[STATE]) return;
     renderStrip(node);
     renderTasks(node);
-    node[STATE].renderModes?.();
+    node[STATE].renderModes?.(node[STATE].entries, node[STATE].strip);
     renderRatios(node, node[STATE].ratios, RESOLUTION);
     renderDuration(node);
     node.setDirtyCanvas?.(true, true);

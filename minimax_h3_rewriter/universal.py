@@ -794,6 +794,9 @@ class MiniMaxH3UniversalWriter(io.ComfyNode):
         edit = ref_edit.instructions(
             task, edit_mode, (asset.role for asset in assets), progress.node_id, block=block,
         )
+        bindings = ref_edit.bindings(task, reference_layout, ((a.slot, a.role) for a in assets),
+                                     progress.node_id, block=block)
+        prompt = ref_edit.with_bindings(prompt, bindings, edit_mode)
         resolution = aspect.resolve(aspect_ratio, resolution)
 
         settings = dict(DEFAULT_OPTIONS)
@@ -985,14 +988,14 @@ class MiniMaxH3UniversalWriter(io.ComfyNode):
             ),
             names, task=task, duration=duration,
             having=shown,
-            fallback=guide_prompt.BODY_FIELD[task], settings=settings,
+            fallback=guide_prompt.BODY_FIELD[task], settings=settings, bindings=bindings,
         )
         _head, sections = split_sections(text, names, fallback=guide_prompt.BODY_FIELD[task])
         _report(
             progress, text, sections, names,
             task=task, duration=duration,
             having=shown,
-            settings=settings,
+            settings=settings, bindings=bindings,
         )
 
         fields = tuple(sections.get(name, "") for name in ALL_FIELDS)

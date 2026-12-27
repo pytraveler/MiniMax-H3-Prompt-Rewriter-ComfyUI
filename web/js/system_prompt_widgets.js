@@ -7,9 +7,10 @@ import { ask, confirmed, element, footNote, frame, mayClose } from "./mmx_window
 
 const FIELD = "system_prompt_file";
 const ROUTE = "/minimax_h3_rewriter/system_prompts";
+const GEMMA = "MiniMaxH3GemmaPromptExtendOptions";
 const QWEN = "MiniMaxH3QwenRewriterOptions";
 const API = "MiniMaxH3ApiWriterOptions";
-const OPTIONS = new Set(["MiniMaxH3RewriterOptions", QWEN, API]);
+const OPTIONS = new Set(["MiniMaxH3RewriterOptions", QWEN, GEMMA, API]);
 const TASKS = ["T2VA", "I2VA", "FL2VA", "L2VA", "Ref2VA"];
 const MAX_BYTES = 256 * 1024;
 const activeNodes = new Set();
@@ -176,7 +177,8 @@ function editor(node) {
         await work("Loading the default guide...", async () => {
             const flag = node.type === API ? "auto_download_guide" : "auto_download";
             const { text } = await request("/template", {
-                task: wanted, qwen: node.type === QWEN, auto_download: widgetNamed(node, flag)?.value === true,
+                task: wanted, qwen: node.type === QWEN, gemma: node.type === GEMMA,
+                auto_download: widgetNamed(node, flag)?.value === true,
             }, 45000);
             const draftName = opened.name ? "" : name.value;
             show({ name: "", text: "", revision: "" });

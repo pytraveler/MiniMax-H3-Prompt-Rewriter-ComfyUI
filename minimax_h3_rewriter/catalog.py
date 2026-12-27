@@ -46,11 +46,12 @@ BACKUP_SUFFIX = ".bak"
 
 FORMAT_TRANSFORMERS = "transformers"
 FORMAT_GGUF = "gguf"
-FORMATS = (FORMAT_TRANSFORMERS, FORMAT_GGUF)
+FORMAT_SAFETENSORS = "safetensors"
+FORMATS = (FORMAT_TRANSFORMERS, FORMAT_GGUF, FORMAT_SAFETENSORS)
 
 PLACEHOLDER = "REPLACE_ME"
 
-SECTIONS = ("models", "models_8b", "models_omni", "writers", "captioners", "qwen_rewriters")
+SECTIONS = ("models", "models_8b", "models_omni", "writers", "captioners", "qwen_rewriters", "gemma_extend")
 
 ADAPTERS_27B = "adapters"
 ADAPTERS_8B = "adapters_8b"
@@ -397,7 +398,7 @@ def _entries(data: dict, key: str) -> list[CatalogEntry]:
             )
             continue
         fmt = str(raw.get("format") or FORMAT_TRANSFORMERS).lower()
-        if fmt not in FORMATS:
+        if fmt not in FORMATS or (fmt == FORMAT_SAFETENSORS and key != "gemma_extend"):
             log.warning("[minimax_h3_rewriter.catalog] unknown format %r in %r", fmt, raw.get("name"))
             continue
         try:

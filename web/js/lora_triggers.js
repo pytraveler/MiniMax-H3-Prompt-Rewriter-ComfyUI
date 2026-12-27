@@ -59,8 +59,10 @@ const KILL_W = 12;
 const ADD_LABEL = "add a trigger";
 const ADD_TOOLTIP =
     "One row is one adapter. Put its trigger words in the second field -- several " +
-    "separated by commas if it answers to more than one -- and they go into the prompt " +
-    "verbatim. The first field is a name for your own use and reaches nothing.";
+    "separated by commas if it answers to more than one. Enable Exact to keep the " +
+    "whole string together. The first field is a name for your own use.";
+const EXACT_TOOLTIP = "Preserve exact trigger. Keep this row as one string, including case, commas and spaces. " +
+    "Use this for a prefix that ends with a comma and a space.";
 
 const GRIP_TOOLTIP =
     "Drag to reorder. The order is not decoration: rows sharing a placement are written " +
@@ -87,11 +89,14 @@ const STYLE = `
 .mmx-lt-grip:hover { opacity: 1; }
 .mmx-lt-lifted { opacity: 0.75; background: var(--comfy-input-bg, #2b2b2b); }
 .mmx-lt-lifted .mmx-lt-grip { cursor: grabbing; opacity: 1; }
-.mmx-lt-row input { min-width: 0; font: inherit; font-size: 11px;
+.mmx-lt-row input[type="text"] { min-width: 0; font: inherit; font-size: 11px;
     height: ${INPUT_H}px; padding: 0 6px; border-radius: 4px; box-sizing: border-box;
     color: var(--input-text, #ddd); background: var(--comfy-input-bg, #2b2b2b);
     border: 1px solid var(--border-color, #4e4e4e); }
-.mmx-lt-row input:focus { outline: none; border-color: #3B7DD8; }
+.mmx-lt-row input[type="text"]:focus { outline: none; border-color: #3B7DD8; }
+.mmx-lt-exact { flex: none; display: flex; gap: 3px; align-items: center;
+    cursor: pointer; font-size: 10px; user-select: none; }
+.mmx-lt-exact input { width: 14px; height: 14px; margin: 0; cursor: pointer; accent-color: #4A9D5B; }
 .mmx-lt-name { flex: 1 1 0; }
 .mmx-lt-words { flex: 2 1 0; }
 .mmx-lt-row.mmx-lt-off input { opacity: 0.45; }
@@ -138,6 +143,7 @@ function normalise(item) {
         words: String(item.words ?? ""),
         where,
         on: item.on !== false,
+        exact: item.exact === true,
     };
 }
 
@@ -354,10 +360,25 @@ function buildRow(node, entry, index) {
             "mmx-lt-words",
             entry.words,
             "trigger words",
-            "The words that go into the prompt, verbatim. Several separated by commas if the adapter answers to more than one; each is checked and added on its own.",
+            entry.exact ? EXACT_TOOLTIP : "Separate multiple triggers with commas. Each is checked and added on its own.",
             (value) => setField(node, index, "words", value, true)
         )
     );
+
+    const exact = document.createElement("label");
+    exact.className = "mmx-lt-exact";
+    exact.title = EXACT_TOOLTIP;
+    const check = document.createElement("input");
+    check.type = "checkbox";
+    check.checked = !!entry.exact;
+    check.addEventListener("change", () => {
+        setField(node, index, "exact", check.checked);
+        node[STATE].rows.children[index]?.querySelector(".mmx-lt-exact input")?.focus({ preventScroll: true });
+    });
+    exact.addEventListener("pointerdown", (event) => event.stopPropagation());
+    exact.addEventListener("keydown", (event) => event.stopPropagation());
+    exact.append(check, "Exact");
+    row.appendChild(exact);
 
     const spec = shortFor(entry.where);
     const mark = document.createElement("div");

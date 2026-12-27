@@ -24,7 +24,7 @@ class Reading:
     issues: tuple[checks.Issue, ...] = ()
 
 
-def read_answer(job: WriterJob, text: str) -> Reading:
+def read_answer(job: WriterJob, text: str, *, bindings=()) -> Reading:
     if not isinstance(text, str) or not text.strip():
         raise AnswerError("The model returned no usable final text.")
     if job.validation == "custom":
@@ -51,7 +51,8 @@ def read_answer(job: WriterJob, text: str) -> Reading:
             f"{name}: {sections[name]}" for name in names
         )
     having = [checks.TAG_KIND[one.role] for one in job.manifest if one.role in checks.TAG_KIND]
-    issues = checks.review(text, sections, names, task=job.task, duration=job.duration, having=having)
+    issues = checks.review(text, sections, names, task=job.task, duration=job.duration, having=having,
+                           bindings=bindings)
     return Reading(text, sections, tuple(issues))
 
 
@@ -90,7 +91,7 @@ def write(job: WriterJob, client: ApiClient, *, repair_once=False, cancelled=Non
     return asyncio.run(write_async(job, client, repair_once=repair_once, cancelled=cancelled))
 
 
-async def write_async(job: WriterJob, client: ApiClient, *, repair_once=False, cancelled=None) -> Written:
+async def write_async(job: WriterJob, client: ApiClient, *, repair_once=False, cancelled=None, bindings=()) -> Written:
     """One request normally; at most one additional paid call when opted in.
 
     Transport errors, refusal, truncation and invalid JSON never trigger repair.
@@ -103,7 +104,7 @@ async def write_async(job: WriterJob, client: ApiClient, *, repair_once=False, c
     start = time.monotonic()
     attempts = 1
     result = await client.complete_async(job, cancelled=cancelled)
-    reading = read_answer(job, result.text)
+    reading = read_answer(job, result.text, bindings=bindings)
     results = [result]
     notes = []
     if job.validation == "custom":
@@ -118,7 +119,7 @@ async def write_async(job: WriterJob, client: ApiClient, *, repair_once=False, c
                 attempts += 1
                 second = await client.complete_async(second_job, cancelled=cancelled)
                 results.append(second)
-                after = read_answer(job, second.text)
+                after = read_answer(job, second.text, bindings=bindings)
                 if repair.better(reading.issues, after.issues):
                     result, reading = second, after
                     notes.append("One repair request improved the findings; its answer was selected.")

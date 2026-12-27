@@ -2,7 +2,8 @@
 
 ComfyUI nodes for creating, rewriting and checking structured video-and-audio
 prompts for [MiniMax-H3](https://huggingface.co/MiniMaxAI/MiniMax-H3). Choose
-LightX2V LoRAs, [full Qwen SFT/GGUF checkpoints](docs/qwen_rewriter.md), local
+LightX2V LoRAs, [full Qwen SFT/GGUF checkpoints](docs/qwen_rewriter.md),
+[Gemma 4 Prompt Extend](#minimax-h3-gemma-prompt-extend), local
 models following MiniMax's writing guide, or the [API Universal Writer](docs/api_writer.md)
 with a configured local server or remote provider.
 
@@ -59,6 +60,7 @@ Choose a node family for your model and references:
 | LoRA Rewriter 27B | Qwen3.6-27B + LightX2V LoRA | Text descriptions | T2VA |
 | LoRA Rewriter 8B | Qwen3-VL-8B-Instruct + LoRA | Reads first/last-frame images directly | T2VA, I2VA, FL2VA, L2VA |
 | LoRA Rewriter Omni | Qwen2.5-Omni-7B + LoRA | Images; video and audio on the GGUF path | T2VA, I2VA, FL2VA, L2VA, Ref2VA |
+| [Gemma Prompt Extend](#minimax-h3-gemma-prompt-extend) | Gemma 4 E4B / 12B SFT, GGUF | Images, sampled video frames and text descriptions of sound | T2VA, I2VA, FL2VA, L2VA, Ref2VA |
 | [Qwen Rewriter](docs/qwen_rewriter.md) | Full LightX2V Qwen3.5 9B / Qwen3.8 27B, SFT or GGUF | Reads images and sampled video frames; sound uses text descriptions | FL2VA checkpoint: T2VA, I2VA, FL2VA, L2VA; Ref2VA checkpoint: Ref2VA |
 | Guide-based writers | Local instruction-following GGUF | Media descriptions from captioners | T2VA, I2VA, FL2VA, L2VA, Ref2VA |
 | [MultiClip Writer](#minimax-h3-multiclip-writer) | Local GGUF or API | Shared cast, images, sampled video, audio and RefMods | Connected clips or LightX2V editing windows |
@@ -88,6 +90,7 @@ If your card has 8 GB, skip to [the writer nodes](#minimax-h3-prompt-writer-t2va
   - [MiniMax-H3 Prompt Rewriter](#minimax-h3-prompt-rewriter)
   - [MiniMax-H3 Prompt Rewriter 8B (sees frames)](#minimax-h3-prompt-rewriter-8b-sees-frames)
   - [MiniMax-H3 Prompt Rewriter Omni (sees and hears)](#minimax-h3-prompt-rewriter-omni-sees-and-hears)
+  - [MiniMax-H3 Gemma Prompt Extend](#minimax-h3-gemma-prompt-extend)
   - [MiniMax-H3 Qwen Rewriter](#minimax-h3-qwen-rewriter)
   - [MiniMax-H3 Universal Rewriter](#minimax-h3-universal-rewriter)
   - [MiniMax-H3 Rewriter Options](#minimax-h3-rewriter-options)
@@ -499,6 +502,36 @@ references widens it instead of failing.
 **The safetensors route shows pictures only.** ComfyUI's in-process Transformers
 path has no way to hand the model a sound, so a clip or a sound on that base is
 refused rather than silently dropped from the turn. Pick a GGUF base to use them.
+
+### MiniMax-H3 Gemma Prompt Extend
+
+Open **14 - Expand a prompt with Gemma** and run it to turn a short idea into a
+structured H3 prompt. The same model handles all five tasks. Start with text
+(T2VA), connect one first or last frame (I2VA or L2VA), connect both in order
+(FL2VA), or arrange your references on the chips (Ref2VA). Gemma sees sampled
+video frames. Describe sound through **+ instr** or use a saved RefMod description.
+The `references` output passes the original media to the next node.
+
+**SFT (safetensors).** In **Model list**, choose an [original Wuli-art checkpoint](https://huggingface.co/Wuli-art/Gemma4-for-MiniMax-H3-Prompt-Extend/tree/main).
+E4B and 12B each offer BF16, FP8 scaled and INT8. ComfyUI loads one file with vision included.
+Use a ComfyUI build with Gemma 4 text generation. The node reuses files in `models/text_encoders/`
+and `models/LLM/`. With `auto_download` enabled, it downloads only the selected checkpoint to
+`models/LLM/`. The `gpu_layers` and `llama_backend` settings apply only to GGUF.
+
+**GGUF.** Choose [E4B](https://huggingface.co/pytraveler/MiniMax-H3-Prompt-Extend-Gemma4-E4B-GGUF) or [12B](https://huggingface.co/pytraveler/MiniMax-H3-Prompt-Extend-Gemma4-12B-GGUF) in **Model list**.
+Both offer Q3_K_M, Q4_K_M, Q5_K_M, Q6_K and Q8_0. The default E4B Q5_K_M takes
+6.71 GB including its projector. With `auto_download` enabled, the node fetches
+the selected GGUF and its matching `mmproj` into `models/LLM/<repo name>/`.
+Keep the pair together even for T2VA. All quants of the same size share a projector.
+
+Connect **MiniMax-H3 Gemma Prompt Extend Options** to adjust thinking, sampling,
+memory, video frames or the system prompt. On first use the node caches the
+corresponding [Wuli-art](https://huggingface.co/Wuli-art/Gemma4-for-MiniMax-H3-Prompt-Extend/tree/5b026a984e3483aa8b773c755a49dcb11dab7399) workflow in `<ComfyUI user>/minimax_h3_rewriter/guides/`.
+For offline setup, put `minimax_h3_gemma4_pe_ref2va.json` there for Ref2VA and
+`minimax_h3_gemma4_pe_fl2va.json` for the other four modes. The node verifies
+the file and reads only the system instructions. A custom system prompt replaces them.
+
+![Gemma Prompt Extend, its Options node and the generated H3 prompt](docs/gemma_prompt_extend.png)
 
 ### MiniMax-H3 Qwen Rewriter
 
@@ -919,7 +952,7 @@ The shortest way in is
 stock system prompt on an output. Take it, edit it, connect it back.
 
 **Saved system prompts.** Open **System prompts...** on Rewriter Options,
-API Writer Options or Qwen Rewriter Options. Create a draft, import a UTF-8
+API Writer Options, Qwen Rewriter Options or Gemma Prompt Extend Options. Create a draft, import a UTF-8
 `.md` or `.txt`, or choose a task and click **Copy default guide** to edit a
 copy. **Save and select** stores a Markdown file in
 `<ComfyUI user>/minimax_h3_rewriter/system_prompts` and selects it in
@@ -973,19 +1006,51 @@ analysis from them. Or let
 [MiniMax-H3 Reference Caption](#minimax-h3-reference-caption) write those lines
 for you from the assets themselves.
 
-**Ref2VA edit modes.** Choose **Standard** for the usual prompt, **Motion Transfer**
-to keep the people and setting from the images and follow the clip's movements,
-or **Character Replacement** to replace selected performers while keeping the
-clip's scene, camera and actions. Both edits use the first enabled video and at
-least one image. In this text-only node, describe them on separate lines starting
-with `Video 1:` and `Picture 1:`.
+**Ref2VA edit modes.** Choose **Standard** for an ordinary reference prompt.
+Each edit uses the first enabled video and at least one image. In this text-only
+node, start separate lines of `reference_assets` with `Video 1:` and `Picture 1:`.
 
-The same selector appears under Ref2VA in Universal Writer, API Universal Writer,
-Qwen Rewriter and the Omni tab of Universal Rewriter, and under REF2AV in Prompt
-Rewriter Omni. Use **+ instr** on an image to identify the performer, for example
-"the dancer who hands over the scarf". Each mode produces one prompt following
-the [LightX2V editing guide](https://github.com/ModelTC/LightX2V/blob/main/.agents/skills/h3-video-edit/SKILL.md).
-Configure the video generator separately.
+| Mode | What the prompt asks for |
+|---|---|
+| Motion Transfer | Keep the people and setting from the pictures and follow the clip's movements. |
+| Character Replacement | Change selected performers while keeping the clip's scene, camera and actions. |
+| Subject Replacement | Change a product, outfit, person or location. Preserve other elements, timing and contact with objects. |
+| Creative Remake | Use the new cast, products or set while following the clip's pacing, camera path and transitions. |
+
+**Clothing source.** In **Character Replacement**, set **Clothes** to **From picture**
+to use the new character's outfit. This is the default for existing workflows.
+**From video** keeps each original outfit and its accessories from the first video.
+The pictures supply the face, hair and build. MultiClip Writer uses this choice in
+the outline and every clip.
+
+![Character Replacement with Clothes set to From video](docs/character_clothing.png)
+
+For the API, use `edit_mode` set to `Character Replacement` for the picture's outfit
+or `Character Replacement (clothing from video)` for the original outfit.
+
+The same controls appear in Ref2VA on Universal Writer, API Universal Writer,
+Qwen Rewriter, Gemma Prompt Extend, MultiClip Writer and the Omni tab of Universal
+Rewriter. In Prompt Rewriter Omni select REF2AV.
+
+**Several pictures of one subject.** Keep each view as a separate `pic`. Open
+**Subjects...**, enter a short name such as `green bag` for the first view and
+choose it under **Reuse name** for the others. Click **Apply**. The chips keep
+their picture numbers and show the shared subject number, such as **S2**.
+When two views follow a portrait, the writer can now define
+`<Subject 2> is the green bag from <Picture 2> and <Picture 3>.`
+Give distinct products different names. Leave a field blank for automatic assignment.
+
+![Two red pictures assigned to Subject 2 in the Subjects dialog](docs/ref_subjects.png)
+
+Assignments follow input slots. Reordering or disabling chips renumbers active
+groups in order of first appearance. Existing `subj` numbers stay reserved.
+**Standard** also supports grouping without a video. The H3 self-check warns
+when the writer misses a requested link. MultiClip Writer uses the same mapping
+for the outline, each window and clip regeneration.
+
+These controls follow the [LightX2V writing guide](https://github.com/ModelTC/LightX2V/blob/main/.agents/skills/h3-video-edit/SKILL.md).
+Configure the video generator separately. For [LightX2V full prompts](https://github.com/ModelTC/LightX2V/blob/main/scripts/minimax_h3/README.md#map-pictures-to-subjects)
+the assignments are already in `subject_definitions`. Omit `--reference_roles`.
 
 ### MiniMax-H3 MultiClip Writer
 
@@ -1001,7 +1066,7 @@ Drag any edge or corner to resize **Edit storyboard**. Click the square in the t
 
 - **Local GGUF** uses `writer_model` for text or descriptions and a vision `caption_model` with its projector for native visuals. Describe audio through **+ instr**. Connect Rewriter Options to `local_options`.
 - **API Writer** uses the selected profile and model. Connect API Writer Options to `options`. The outline uses text output. Each call sends the instructions, request and applicable references or descriptions to that provider. Budget **one outline plus one call per clip**. Optional repair can add one call per clip. Check `report` for the count, frame ranges and findings.
-- The system prompt or system prompt file replaces the clip guide. The outline retains its JSON format. Select **Ref2VA** for RefMods, Motion Transfer or Character Replacement. The first enabled Video drives the edit. Use a VIDEO or a batch labelled Video. Other references keep their roles.
+- The system prompt or system prompt file replaces the clip guide. The outline retains its JSON format. Select **Ref2VA** for RefMods and all four editing modes. The first enabled Video drives the edit. Use a VIDEO or a batch labelled Video. Other references keep their roles.
 - **LongMedia Planner** sends `global_prompt` and `multiclip_prompt` to the matching [Planner](https://github.com/vizart-vj/ComfyUI-MiniMax-H3-LongMedia) inputs. Enable Auto Import Prompt and match the card count. Planner retains existing durations and seeds. Choose **LongMedia 0.4.40** for legacy headers. Enable `external_cameras` to ask the model to leave camera instructions to Cameras.
 - To pass durations directly, connect `storyboard` to **MiniMax-H3 LongMedia Plan** and its `clip_plan` to Cameras or Setup. This bridge appears with LongMedia installed. LongMedia controls alignment and stitching. **Generic MultiClip** emits readable clip headings.
 - **LightX2V Windows** derives timing from Video 1 (up to 600 s). [LightX2V](https://github.com/ModelTC/LightX2V/blob/main/.agents/skills/h3-video-edit/SKILL.md#write-across-five-frame-overlaps) advances 119 frames per 124-frame window while more than 141 frames remain. `window_prompts` is a STRING containing a JSON array of complete prompts. Parse it as an array for the runner. Timing is locked. The writer samples each interval in native mode. Descriptions mode relies on your text for the entire video.
@@ -1945,32 +2010,23 @@ in by hand after every run, and lost on the next one. That is the only place in
 the whole pipeline where finished text has to be edited by hand, and it is the
 one part of a prompt that cannot be regenerated.
 
-One row is one adapter: a grip, a tick, a name for your own use, the words that
-go into the prompt verbatim, a short mark saying where they go, and a cross to
-remove the row. A row can hold several words separated by commas, which is what
-an adapter with more than one trigger needs — they are checked and added one at a
-time, so a row is never half-duplicated. Triggers that want different parts of
-the prompt want different rows.
+Use one row per LoRA. The name is for your own reference. By default the node
+splits words at commas and adds only the missing triggers. Drag rows by their
+left grips to change insertion order.
 
-Drag a row by its grip to move it. The order is not decoration: rows sharing a
-placement are written into the prompt in list order, which is the order they read
-in.
+Enable **Exact** when the LoRA requires a specific prefix. The node inserts the
+whole string, preserving case, punctuation and spaces, including trailing spaces.
+For example, enter `Motion,` followed by one space. With `body` selected the
+description starts with `Motion, A cat walks...` without an extra period.
+On a second pass the node checks for the entire literal string. API clients can
+set `"exact": true` on individual rows.
 
-![The MiniMax-H3 LoRA Triggers node beside a Show Any node. Two badges sit above the title bar: the pack's own, and a grey one reading "bypass". Three outputs run down the right edge — prompt, wired across to the other node, then added and findings. Below them a text box holds a three-field T2VA prompt: integrated_multimodal_description: A cat walks along a fence at dusk, overall_soundscape: Wind in the grass, non_diegetic_music: N/A. Under it two rows of the list. Each is a drag grip, a green checkbox with a white tick, a field for the name, a wider one for the words, a placement mark and a cross: "Facial realism" holding "ohwx face" marked body, and "Neon" holding "neon glow, wet asphalt" marked top. The two marks line up in a column, and so do the two pairs of fields. A line under them reads "2 on of 2", then the bypass widget reading false, then a full-width button, "add a trigger". The Show Any node displays the result: "neon glow, wet asphalt" alone on the first line, a blank line, then integrated_multimodal_description opening with "ohwx face." in front of the sentence, and overall_soundscape and non_diegetic_music exactly as they were written](docs/node_lora_triggers.png)
-
-*Two rows, two placements, one pass. `ohwx face` opened the description — after
-the label and in front of the prose, which is the position a caption-prefix
-trigger was trained in — while the second row went to the top carrying two
-triggers at once, checked and written as two. Nothing was taken out to manage
-it: run the same text through again and `added` comes back empty, because both
-words are already there. The placement marks are a fixed column, which is what
-keeps the fields starting and ending on the same pixel in every row; drag a row
-by its grip to change the order they are written in.*
+![LoRA Triggers and Preview as Text. The first row uses Exact to open the description. The second adds two separate triggers at the top.](docs/node_lora_triggers.png)
 
 | Input | What it is for |
 | --- | --- |
 | `prompt` | The prompt to put the words into — a writer node's output, a reducer's, a loaded file, something typed. It is passed through character for character apart from the inserted words. |
-| `triggers` | The list. A grip, a tick, a name, the words, the placement mark, a cross; a button below adds a row. Saved with the workflow. |
+| `triggers` | The list of names, words, Exact flags and placements. Saved with the workflow. |
 | `bypass` | Hand `prompt` through and add nothing. The text goes out exactly as it came in; `added` and `findings` come back empty. The node's title bar carries the switch as a badge, like the writers. |
 
 | Output | What it is |
@@ -1980,7 +2036,7 @@ by its grip to change the order they are written in.*
 | `findings` | What the node did and noticed, one per line. Empty when there is nothing to say. |
 
 Driving it from the API rather than from the interface, the widget takes the JSON
-array of `{name, words, where, on}` objects the interface writes — and two
+array of `{name, words, where, on, exact}` objects the interface writes — and two
 friendlier shapes as well, because they are what anyone writes first: a plain
 array of strings is read as a list of trigger words, and text that is not JSON at
 all is read as one row's worth of words.
@@ -2035,7 +2091,7 @@ would eat a hole in the prose it was sitting in.
 So the rule here is presence, not removal:
 
 - A word already in the text is **not added a second time** — matched on word
-  boundaries and without regard for case, so `man` is not found inside `woman`
+  boundaries and, by default, without regard for case, so `man` is not found inside `woman`
   and `Ohwx man` counts as `ohwx man`. It is reported on `findings`.
 - **Unticking a row stops it being added. It does not take it away.** The word
   may well have come from the writer, and removing somebody else's word is not
@@ -2317,17 +2373,17 @@ to **MiniMax-H3 Reference Adapter** `mods`, then use the adapter's
 `refmod_stack` output in the same chain. A Fantastic weight of 2.7 keeps its
 three components at 1, 1 and 0.7.
 
-Use Ref2VA in Universal Writer, API Universal Writer, Qwen Rewriter or the
+Use Ref2VA in Universal Writer, API Universal Writer, Qwen Rewriter, Gemma Prompt Extend or the
 Omni tab of Universal Rewriter. Prompt Rewriter Omni calls the same task
 Ref2AV. To populate the chips before writing, run once with `bypass` enabled.
 The input checkbox switches the whole stack. Use the individual chips to
 reorder it alongside ordinary references, toggle components, or edit
 instructions. Enable at most nine pictures, three clips and three standalone
-sounds in the combined set. API Universal Writer and Qwen Rewriter also cap
+sounds in the combined set. API Universal Writer, Qwen Rewriter and Gemma Prompt Extend also cap
 the set at twelve and apply their model limits.
 
 Connect the H3 video VAE to `vae` for a look without saved frames and the H3
-audio VAE to `audio_vae` for a writer that reads sound. Qwen Rewriter reads
+audio VAE to `audio_vae` for a writer that reads sound. Qwen Rewriter and Gemma Prompt Extend read
 sound descriptions from **+ instr** or the saved RefMod. Reference Encode
 uses the RefMod latents and strengths for conditioning.
 

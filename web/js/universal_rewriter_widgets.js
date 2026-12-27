@@ -1,5 +1,5 @@
 import { app } from "../../scripts/app.js";
-import { editHint, editing, installTaskRows } from "./ref_edit.js";
+import { editHint, installTaskRows } from "./ref_edit.js";
 import { STACK, stackAvailable, stackConnected, stackSlots, toggleStack } from "./refmod_stack.js";
 import { previewFor, releasePreviews } from "./reference_previews.js";
 import { chipElement, installStripStyle, instructionBand, numberEntries, readInstructions,
@@ -248,6 +248,7 @@ function stackLayout(node) {
     try {
         const state = JSON.parse(widgetNamed(node, LAYOUT)?.value || "{}");
         return {
+            subjects: state?.subjects,
             order: Array.isArray(state?.order) ? state.order : [],
             off: Array.isArray(state?.off) ? state.off : [],
         };
@@ -257,13 +258,13 @@ function stackLayout(node) {
 function renderStackStrip(node) {
     const state = node[STATE];
     const strip = state.strip;
-    const visible = currentTab(node) === LORA_OMNI && widgetNamed(node, TASK)?.value === REF_TASK
-        && (stackConnected(node) || editing(node));
+    const visible = currentTab(node) === LORA_OMNI && widgetNamed(node, TASK)?.value === REF_TASK;
     strip.hidden = !visible;
     state.stripVisible = visible;
     releasePreviews(strip);
     strip.replaceChildren();
     state.count = 0;
+    state.entries = [];
     if (!visible) return;
 
     const layout = stackLayout(node);
@@ -279,6 +280,7 @@ function renderStackStrip(node) {
         const entry = byName.get(name);
         return { ...entry, role: roles[entry.kind], on: entry.stackEnabled && !layout.off.includes(name) };
     }), true);
+    state.entries = entries;
     state.count = entries.length;
     if (!entries.length) strip.textContent = stackConnected(node)
         ? "Run Ref2VA to load the RefMod Stack chips." : "Connect a frame and a reference video.";
@@ -327,7 +329,7 @@ function redraw(node) {
     renderStackStrip(node);
     renderTabs(node);
     renderTasks(node);
-    node[STATE].renderModes?.();
+    node[STATE].renderModes?.(node[STATE].entries, node[STATE].strip);
     renderRatios(node, node[STATE].ratios, RESOLUTION);
     node.setDirtyCanvas?.(true, true);
 }

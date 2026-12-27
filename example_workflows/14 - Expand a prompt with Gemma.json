@@ -1,0 +1,365 @@
+{
+  "id": "d8184ab5-50c4-4e27-abc7-189c9579f24b",
+  "revision": 0,
+  "last_node_id": 4,
+  "last_link_id": 2,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "MiniMaxH3GemmaPromptExtendOptions",
+      "pos": [
+        0,
+        0
+      ],
+      "size": [
+        410,
+        710
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "MiniMaxH3GemmaPromptExtendOptions",
+        "cnr_id": "minimax-h3-prompt-rewriter"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "options",
+          "type": "H3_GEMMA_PROMPT_EXTEND_OPTIONS",
+          "links": [
+            1
+          ]
+        }
+      ],
+      "widgets_values": [
+        8192,
+        1,
+        0.95,
+        64,
+        0,
+        1,
+        true,
+        16384,
+        "auto",
+        -1,
+        "auto",
+        true,
+        "built-in",
+        1024,
+        8,
+        1,
+        15,
+        24,
+        "all",
+        false,
+        "global",
+        ""
+      ],
+      "widgets_values_named": {
+        "max_new_tokens": 8192,
+        "temperature": 1,
+        "top_p": 0.95,
+        "top_k": 64,
+        "min_p": 0,
+        "repetition_penalty": 1,
+        "thinking": true,
+        "context_size": 16384,
+        "device": "auto",
+        "gpu_layers": -1,
+        "llama_backend": "auto",
+        "auto_download": true,
+        "downloader": "built-in",
+        "image_max_side": 1024,
+        "video_max_frames": 8,
+        "video_sample_seconds": 1,
+        "video_max_seconds": 15,
+        "batch_video_fps": 24,
+        "self_check": "all",
+        "repair_once": false,
+        "prompt_file": "global",
+        "system_prompt_file": ""
+      }
+    },
+    {
+      "id": 2,
+      "type": "MiniMaxH3GemmaPromptExtend",
+      "pos": [
+        465,
+        0
+      ],
+      "size": [
+        560,
+        1110
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "MiniMaxH3GemmaPromptExtend",
+        "max_duration": 30,
+        "cnr_id": "minimax-h3-prompt-rewriter",
+        "minimax_h3_gemma_widget_order": [
+          "reference_layout",
+          "task",
+          "resolution",
+          "duration",
+          "model",
+          "prompt",
+          "system_prompt",
+          "greedy",
+          "seed",
+          "control_after_generate",
+          "keep_model_loaded",
+          "bypass",
+          "repeat_last",
+          "reference_instructions",
+          "reference_descriptions",
+          "library_pick",
+          "edit_mode",
+          "mmx_prompt_actions",
+          "mmx_library",
+          "qwen_note",
+          "mmx_open"
+        ],
+        "models": [
+          {
+            "name": "MiniMax-H3-Prompt-Extend-Gemma4-E4B-Q5_K_M.gguf",
+            "url": "https://huggingface.co/pytraveler/MiniMax-H3-Prompt-Extend-Gemma4-E4B-GGUF/resolve/main/MiniMax-H3-Prompt-Extend-Gemma4-E4B-Q5_K_M.gguf",
+            "directory": "LLM"
+          },
+          {
+            "name": "mmproj-MiniMax-H3-Prompt-Extend-Gemma4-E4B-F16.gguf",
+            "url": "https://huggingface.co/pytraveler/MiniMax-H3-Prompt-Extend-Gemma4-E4B-GGUF/resolve/main/mmproj-MiniMax-H3-Prompt-Extend-Gemma4-E4B-F16.gguf",
+            "directory": "LLM"
+          }
+        ]
+      },
+      "inputs": [
+        {
+          "name": "ref_0",
+          "shape": 7,
+          "type": "IMAGE,VIDEO,AUDIO,H3_REWRITER_REFMOD",
+          "link": null
+        },
+        {
+          "name": "options",
+          "shape": 7,
+          "type": "H3_GEMMA_PROMPT_EXTEND_OPTIONS",
+          "link": 1
+        },
+        {
+          "name": "aspect_ratio",
+          "shape": 7,
+          "type": "STRING",
+          "link": null
+        },
+        {
+          "name": "refmod_stack",
+          "shape": 7,
+          "type": "H3_REWRITER_REFMOD_STACK",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "prompt",
+          "type": "STRING",
+          "links": [
+            2
+          ]
+        },
+        {
+          "name": "integrated_multimodal_description",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "name": "subject_definitions",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "name": "summary",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "name": "retention_analysis",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "name": "detailed_description",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "name": "overall_soundscape",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "name": "non_diegetic_music",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "name": "reference_assets",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "name": "reasoning",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "name": "findings",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "name": "report",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "name": "references",
+          "type": "H3_REWRITER_REFERENCES",
+          "links": null
+        }
+      ],
+      "widgets_values": [
+        "{}",
+        "T2VA",
+        "16:9",
+        5,
+        "Gemma 4 E4B Prompt Extend Q5_K_M · 6.71 GB download — All tasks, including the shared E4B projector.",
+        "A small wooden boat drifts across a lake at dawn. One continuous shot. Only waves and birds.",
+        "",
+        false,
+        42,
+        "fixed",
+        false,
+        false,
+        false,
+        "{}",
+        "{}",
+        "",
+        "Standard",
+        ""
+      ],
+      "widgets_values_named": {
+        "reference_layout": "{}",
+        "task": "T2VA",
+        "resolution": "16:9",
+        "duration": 5,
+        "model": "Gemma 4 E4B Prompt Extend Q5_K_M · 6.71 GB download — All tasks, including the shared E4B projector.",
+        "prompt": "A small wooden boat drifts across a lake at dawn. One continuous shot. Only waves and birds.",
+        "system_prompt": "",
+        "greedy": false,
+        "seed": 42,
+        "control_after_generate": "fixed",
+        "keep_model_loaded": false,
+        "bypass": false,
+        "repeat_last": false,
+        "reference_instructions": "{}",
+        "reference_descriptions": "{}",
+        "library_pick": "",
+        "edit_mode": "Standard",
+        "qwen_note": ""
+      }
+    },
+    {
+      "id": 3,
+      "type": "PreviewAny",
+      "pos": [
+        1080,
+        0
+      ],
+      "size": [
+        510,
+        880
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "PreviewAny"
+      },
+      "inputs": [
+        {
+          "name": "source",
+          "type": "*",
+          "link": 2
+        }
+      ],
+      "outputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "widgets_values": [],
+      "widgets_values_named": {}
+    },
+    {
+      "id": 4,
+      "type": "Note",
+      "pos": [
+        0,
+        810
+      ],
+      "size": [
+        410,
+        320
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "properties": {},
+      "inputs": [],
+      "outputs": [],
+      "widgets_values": [
+        "Gemma 4 Prompt Extend\n\nRun to expand a short idea. E4B Q5_K_M and its projector need 6.71 GB. The node also fetches missing instructions and llama.cpp.\n\nOpen Model list to change the quant or choose 12B.\n\nOne model covers all modes. Connect one picture for I2VA or L2VA, two for FL2VA (first, last), or ordered references for Ref2VA. Describe audio through + instr.\n\nSend the prompt and original references to H3."
+      ],
+      "widgets_values_named": {
+        "text": "Gemma 4 Prompt Extend\n\nRun to expand a short idea. E4B Q5_K_M and its projector need 6.71 GB. The node also fetches missing instructions and llama.cpp.\n\nOpen Model list to change the quant or choose 12B.\n\nOne model covers all modes. Connect one picture for I2VA or L2VA, two for FL2VA (first, last), or ordered references for Ref2VA. Describe audio through + instr.\n\nSend the prompt and original references to H3."
+      },
+      "color": "#432",
+      "bgcolor": "#653"
+    }
+  ],
+  "links": [
+    [
+      2,
+      2,
+      0,
+      3,
+      0,
+      "STRING"
+    ],
+    [
+      1,
+      1,
+      0,
+      2,
+      1,
+      "H3_GEMMA_PROMPT_EXTEND_OPTIONS"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.7,
+      "offset": [
+        198,
+        195
+      ]
+    }
+  },
+  "version": 0.4
+}

@@ -32,6 +32,7 @@ const NODES = [
     "MiniMaxH3ApiUniversalWriter",
     "MiniMaxH3MultiClipWriter",
     "MiniMaxH3UniversalRewriter",
+    "MiniMaxH3GemmaPromptExtend",
     "MiniMaxH3QwenRewriter",
     "MiniMaxH3PH3Writer",
     "MiniMaxH3ImagePromptWriter",
@@ -1135,6 +1136,6 @@ app.registerExtension({
     async beforeRegisterNodeDef(nodeType, nodeData) {
         if (NODES.includes(nodeData.name)) addButtons(nodeType);
         if (nodeData.name === CHECK_NODE) addSaveButton(nodeType);
-        if ([OPTIONS_NODE, "MiniMaxH3QwenRewriterOptions"].includes(nodeData.name)) addNewFileButton(nodeType);
+        if ([OPTIONS_NODE, "MiniMaxH3QwenRewriterOptions", "MiniMaxH3GemmaPromptExtendOptions"].includes(nodeData.name)) addNewFileButton(nodeType);
     },
 });

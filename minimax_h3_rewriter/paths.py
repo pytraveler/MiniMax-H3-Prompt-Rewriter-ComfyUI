@@ -154,11 +154,12 @@ def llm_roots() -> list[str]:
 class ModelTree:
     folders: tuple[str, ...]
     ggufs: tuple[str, ...]
+    safetensors: tuple[str, ...] = ()
 
 
 _SCAN_TTL = 5.0
 _SCAN_LOCK = threading.Lock()
-_TREES: dict[str, tuple[float, ModelTree]] = {}
+_TREES: dict[tuple[str, int | None], tuple[float, ModelTree]] = {}
 
 
 def clear_model_scan() -> None:
@@ -176,7 +177,7 @@ def _directory_link(entry: os.DirEntry) -> bool:
 
 
 def _walk_models(root: str, depth: int | None) -> ModelTree:
-    folders, ggufs = [], []
+    folders, ggufs, safetensors = [], [], []
     stack = [(root, 0)]
     while stack:
         directory, level = stack.pop()
@@ -196,21 +197,24 @@ def _walk_models(root: str, depth: int | None) -> ModelTree:
                         stack.append((entry.path, level + 1))
                 elif entry.name.lower().endswith(".gguf"):
                     ggufs.append(entry.path)
+                elif entry.name.lower().endswith(".safetensors"):
+                    safetensors.append(entry.path)
             except OSError:
                 continue
-    return ModelTree(tuple(folders), tuple(ggufs))
+    return ModelTree(tuple(folders), tuple(ggufs), tuple(safetensors))
 
 
-def model_tree(root: str, depth: int | None) -> ModelTree:
+def model_tree(root: str, depth: int | None, *, cache_shallow: bool = False) -> ModelTree:
     """List the configured root once across model choices and file lookups."""
-    if depth is not None:
+    if depth is not None and not cache_shallow:
         return _walk_models(root, depth)
+    key = path_key(root), depth
     with _SCAN_LOCK:
-        cached = _TREES.get(path_key(root))
+        cached = _TREES.get(key)
         if cached is not None and time.monotonic() - cached[0] < _SCAN_TTL:
             return cached[1]
-        tree = _walk_models(root, None)
-        _TREES[path_key(root)] = (time.monotonic(), tree)
+        tree = _walk_models(root, depth)
+        _TREES[key] = (time.monotonic(), tree)
         return tree
 
 

@@ -157,7 +157,8 @@ class MiniMaxH3MultiClipWriter(MiniMaxH3ApiUniversalWriter):
             raise ContractError("LightX2V Windows requires Ref2VA and a driving video.")
         assets = await resolve_clip_sounds_async(assets, cancelled=_cancelled)
         reference_manifest(task, tuple(x.spec for x in assets))
-        edit = ref_edit.instructions(task, edit_mode, (x.spec.role for x in assets), unique_id)
+        edit = ref_edit.instructions(task, edit_mode, (a.spec.role for a in assets), unique_id)
+        bindings = ref_edit.bindings(task, reference_layout, ((a.spec.slot, a.spec.role) for a in assets), unique_id)
         camera = CAMERA if external_cameras else ""
         opts = resolve_options(options if backend == API else None, batch_video_fps=batch_video_fps)
         local = {**nodes.DEFAULT_OPTIONS, **(local_options or {})}
@@ -192,7 +193,9 @@ class MiniMaxH3MultiClipWriter(MiniMaxH3ApiUniversalWriter):
                 progress.text(f"Planning {len(spans)} clips", force=True)
                 instruction, request = mc.outline_request(prompt, spans, camera)
                 if edit:
-                    request += "\nEdit mode: " + edit_mode + ". Keep the pictured scene for transfer or the video scene for replacement."
+                    request += "\n" + ref_edit.instructions(task, edit_mode, (a.spec.role for a in assets),
+                                                            unique_id, planning=True)
+                request = ref_edit.with_bindings(request, bindings, edit_mode, planning=True)
                 if driver:
                     request += ("\nOnly the opening interval is sampled for this plan. Do not extrapolate new events "
                                 "from it. Respect the user's motion cues and leave unseen actions to Video 1.")
@@ -210,7 +213,8 @@ class MiniMaxH3MultiClipWriter(MiniMaxH3ApiUniversalWriter):
                 request = mc.clip_request(prompt, value, spans, i, target, driver is not None)
                 if driver:
                     request += "\nThe current video interval takes precedence over any speculative storyboard action."
-                clip["prompt"] = await session.ask(interval(i), request, instruction, clip["duration"],
+                request = ref_edit.with_bindings(request, bindings, edit_mode)
+                clip["prompt"] = await session.ask(interval(i), request, instruction, clip["duration"], bindings=bindings,
                                                    last=bool(redo or i + 1 == len(spans)))
             result = _result(value, assets, target, action, session)
         finally:

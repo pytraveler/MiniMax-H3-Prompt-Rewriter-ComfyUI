@@ -1605,6 +1605,7 @@ def _fix_once(
     having=None,
     fallback: str = "",
     settings=None,
+    bindings=(),
 ) -> str:
     """Act on the self-check, if the Options node asked for it.
 
@@ -1621,7 +1622,7 @@ def _fix_once(
         return text
 
     sections = split_fields(text, names, fallback)
-    issues = checks.review(text, sections, names, task=task, duration=duration, having=having)
+    issues = checks.review(text, sections, names, task=task, duration=duration, having=having, bindings=bindings)
     if not issues:
         return text
 
@@ -1633,7 +1634,7 @@ def _fix_once(
             done.append("the alignment line was put back")
             sections = split_fields(text, names, fallback)
             issues = checks.review(
-                text, sections, names, task=task, duration=duration, having=having
+                text, sections, names, task=task, duration=duration, having=having, bindings=bindings
             )
 
     wanted = repair.fixable(issues)
@@ -1658,7 +1659,7 @@ def _fix_once(
         if (second or "").strip():
             after = checks.review(
                 second, split_fields(second, names, fallback), names,
-                task=task, duration=duration, having=having,
+                task=task, duration=duration, having=having, bindings=bindings,
             )
             if repair.better(issues, after):
                 text = second
@@ -1682,6 +1683,7 @@ def _report(
     duration=None,
     having=None,
     settings=None,
+    bindings=(),
 ) -> None:
     """Leave the answer on the node, with what the self-check found above it.
 
@@ -1696,7 +1698,7 @@ def _report(
     and 'fix_once' reads the same findings whatever this says.
     """
     issues = checks.review(
-        text, sections, names, task=task, duration=duration, having=having
+        text, sections, names, task=task, duration=duration, having=having, bindings=bindings
     )
     told = checks.reportable(issues, (settings or {}).get("self_check", checks.REPORT_ALL))
     note = checks.describe(told)
@@ -2006,6 +2008,7 @@ class MiniMaxH3GuidedWriterRef:
                 "repeat_last": ("BOOLEAN", {"default": False, "tooltip": memory.REPEAT_TOOLTIP}),
                 "library_pick": ("STRING", {"default": "", "tooltip": library.PICK_TOOLTIP}),
                 "edit_mode": ref_edit.input_spec(),
+                "reference_layout": ("STRING", {"default": "{}", "tooltip": "Picture assignments from Subjects."}),
             },
             "hidden": {"unique_id": "UNIQUE_ID"},
         }
@@ -2050,6 +2053,7 @@ class MiniMaxH3GuidedWriterRef:
         library_pick="",
         unique_id=None,
         edit_mode=ref_edit.STANDARD,
+        reference_layout="{}",
     ):
         given = dict(locals())
         if bypass:
@@ -2078,6 +2082,8 @@ class MiniMaxH3GuidedWriterRef:
             edit = ref_edit.instructions(
                 guide_prompt.REF_MODE, edit_mode, (), unique_id, block=reference_assets, text_only=True,
             )
+            bindings = ref_edit.bindings(guide_prompt.REF_MODE, reference_layout, (), unique_id, block=reference_assets)
+            prompt = ref_edit.with_bindings(prompt, bindings, edit_mode)
             system_prompt = system_prompts.resolve(system_prompt, settings.get(system_prompts.FIELD, ""), unique_id)
         text = saved or _guided_text(
             guide_prompt.REF_MODE, model, prompt, resolution, duration, reference_assets,
@@ -2092,14 +2098,14 @@ class MiniMaxH3GuidedWriterRef:
                     system_prompt, edit,
                 ),
                 REF_OUTPUT_FIELDS, task=guide_prompt.REF_MODE, duration=duration,
-                having=shown, fallback="detailed_description", settings=settings,
+                having=shown, fallback="detailed_description", settings=settings, bindings=bindings,
             )
         _head, sections = split_sections(text, REF_OUTPUT_FIELDS, fallback="detailed_description")
         if not saved:
             _report(
                 progress, text, sections, REF_OUTPUT_FIELDS,
                 task=guide_prompt.REF_MODE, duration=duration, having=shown,
-                settings=settings,
+                settings=settings, bindings=bindings,
             )
         outputs = (text,) + tuple(sections[name] for name in REF_OUTPUT_FIELDS)
         if not saved:

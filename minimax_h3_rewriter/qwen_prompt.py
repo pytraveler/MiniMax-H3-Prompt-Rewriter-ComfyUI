@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import replace
 import re
 
-from . import guide_prompt
+from . import guide_prompt, ref_edit
 from .api_contract import ContractError, reference_manifest
 from .api_multimedia import Transport, prepare_references_async
 
@@ -34,13 +34,17 @@ def validate_family(family, task, assets):
         raise ContractError("Unknown H3 task.")
     if (family == "Ref2VA") != (task == "Ref2VA"):
         raise ContractError("Choose the Ref2VA checkpoint for Ref2VA, or the FL2VA checkpoint for T2VA/I2VA/L2VA/FL2VA.")
+    validate_references(task, assets)
+
+
+def validate_references(task, assets):
     reference_manifest(task, tuple(one.spec for one in assets))
     if task in FRAME_ROLES and any(one.spec.role != "Picture" or one.spec.kind != "image" for one in assets):
         raise ContractError(task + " accepts exact Picture frames only. Use Ref2VA for Subject, Video or Audio references.")
 
 
-async def prepare(assets, settings, duration, cancelled=None):
-    """Decode visual copies only; these checkpoints have no audio encoder."""
+async def prepare(assets, settings, duration, cancelled=None, *, writer="Qwen"):
+    """Decode visual copies only. Sound references use explicit text."""
     missing = [(one.spec, "Sound description") for one in assets
                if one.spec.kind == "audio" and not one.spec.description.strip()]
     missing.extend((one.spec, "Clip sound description") for one in assets
@@ -59,7 +63,7 @@ async def prepare(assets, settings, duration, cancelled=None):
                 reason = "An explicit sound description is required. "
             instructions.append(f"{label}: {reason}Open + instr on this chip, fill in '{field}', "
                                 f"then click 'Save instructions'. {alternative}")
-        raise ContractError("Qwen cannot hear reference audio. It uses your text description of the voice, words or sounds.\n\n"
+        raise ContractError(f"{writer} cannot hear reference audio. It uses your text description of the voice, words or sounds.\n\n"
                             + "\n\n".join(instructions))
     visual = tuple(replace(one, spec=replace(one.spec, clip_audio=False)) for one in assets if one.spec.kind != "audio")
     resolved, transport = await prepare_references_async(
@@ -69,7 +73,7 @@ async def prepare(assets, settings, duration, cancelled=None):
         target_seconds=duration, cancelled=cancelled)
     notes = list(transport.notes)
     if any(one.spec.kind == "audio" or one.spec.clip_audio for one in assets):
-        notes.append("Audio contents were supplied as explicit descriptions. This Qwen checkpoint receives no waveform; originals remain in references.")
+        notes.append(f"Audio contents were supplied as explicit descriptions. {writer} receives no waveform. Originals remain in references.")
     return Transport(transport.images, (), tuple(notes), transport.videos)
 
 
@@ -77,7 +81,7 @@ def _text(value):
     return {"type": "text", "text": value}
 
 
-def build(job, transport):
+def build(job, transport, *, edit_mode=ref_edit.STANDARD):
     """Image placeholders and returned images have exactly the same order."""
     manifest = job.manifest
     images, parts = [], []
@@ -110,7 +114,9 @@ def build(job, transport):
                            "Do not infer unheard audio contents.\nOriginal prompt:\n" + prompt + "\n"))
         for ref in manifest:
             label = {"Picture": "image", "Subject": "Subject", "Video": "video", "Audio": "audio"}[ref.role] + f" {ref.index}"
-            parts.append(_text(f"{label}:\n" + (ref.instruction + "\n" if ref.instruction else "")
+            hint = ref_edit.clothing_hint(edit_mode, ref)
+            parts.append(_text(f"{label}:\n" + (hint + "\n" if hint else "")
+                               + (ref.instruction + "\n" if ref.instruction else "")
                                + ("Description: " + ref.description + "\n" if ref.description else "")))
             if ref.role == "Audio":
                 continue

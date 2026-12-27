@@ -650,10 +650,12 @@ def _with_media(
         )
 
 
-def edit_request(prompt, task, mode, references, node_id):
+def edit_request(prompt, task, mode, references, node_id, layout="{}"):
     # The adapter's trained system turn stays intact, including on a repair pass.
-    roles = (LABEL_PREFIX[ref.kind] for ref in references)
-    return ref_edit.extend(prompt, ref_edit.instructions(task, mode, roles, node_id))
+    pairs = [(ref.slot, LABEL_PREFIX[ref.kind]) for ref in references]
+    edit = ref_edit.instructions(task, mode, (role for _, role in pairs), node_id)
+    bindings = ref_edit.bindings(task, layout, pairs, node_id)
+    return ref_edit.with_bindings(ref_edit.extend(prompt, edit), bindings, mode), bindings
 
 
 def rewrite_omni(
@@ -1055,8 +1057,9 @@ class MiniMaxH3PromptWriterOmni(io.ComfyNode):
                 switched_off,
             )
 
+        bindings = ()
         if not saved and wanted != TEXT_TASK:
-            prompt = edit_request(prompt, wanted, edit_mode, connected, progress.node_id)
+            prompt, bindings = edit_request(prompt, wanted, edit_mode, connected, progress.node_id, reference_layout)
             refuse_unseen(connected, cls.hidden.unique_id)
         turn = connected if saved else with_sounds(connected, wanted, cls.hidden.unique_id)
         text = saved or rewrite_omni(
@@ -1088,7 +1091,7 @@ class MiniMaxH3PromptWriterOmni(io.ComfyNode):
                 ),
                 names, task=wanted, duration=duration,
                 having=[item.kind for item in turn],
-                fallback=BODY_FIELD[wanted], settings=settings,
+                fallback=BODY_FIELD[wanted], settings=settings, bindings=bindings,
             )
         _head, sections = split_sections(text, names, fallback=BODY_FIELD[wanted])
         if not saved:
@@ -1096,7 +1099,7 @@ class MiniMaxH3PromptWriterOmni(io.ComfyNode):
                 progress, text, sections, names,
                 task=wanted, duration=duration,
                 having=[item.kind for item in turn],
-                settings=settings,
+                settings=settings, bindings=bindings,
             )
         fields = tuple(sections.get(name, "") for name in ALL_FIELDS)
         outputs = (text,) + fields

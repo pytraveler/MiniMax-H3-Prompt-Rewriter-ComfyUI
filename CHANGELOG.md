@@ -6,6 +6,20 @@ The version in `pyproject.toml`, the git tag and the release on GitHub always sa
 the same thing; the release workflow refuses a tag that disagrees with
 `pyproject.toml`, or one that neither changelog has a section for.
 
+## 0.42.0 - 2026-12-27
+
+### Added
+
+- **Gemma Prompt Extend** and **Gemma Prompt Extend Options** run Wuli-art's Gemma 4 models locally. E4B and 12B each cover all five H3 tasks. Model list includes six original SFT files (BF16, FP8 scaled and INT8) and ten GGUF conversions (Q3_K_M through Q8_0). ComfyUI loads SFT directly. The node fetches a matching projector for GGUF and verifies the default instructions for both formats. Start with workflow 14.
+- Two new LightX2V prompt modes for Ref2VA. **Subject Replacement** changes selected objects, outfits, people or places. **Creative Remake** restages a clip with new subjects while retaining its timing, camera moves and transitions.
+- **Subjects** links several pictures to one subject. The chips show the shared number. Assignments follow enabled pictures through reordering, and the H3 self-check warns about missing links. MultiClip Writer applies the same mapping to the outline, every window and individual clip rewrites.
+- **Character Replacement** can keep each outfit from the original clip or take it from the new character's picture. Pictures remain the default.
+- In **LoRA Triggers**, enable **Exact** per row to preserve case, punctuation and spacing, including a trailing comma and space.
+
+### Fixed
+
+- The **+ instr** dialog opens in the center again in Gemma Prompt Extend, Qwen Rewriter, API Universal Writer, MultiClip Writer and Image Prompt Writer. Drag an edge or corner to resize it, or expand it to fill the tab. The browser remembers separate sizes for editors with one, two or three fields.
+
 ## 0.41.1 - 2026-12-25
 
 ### Fixed

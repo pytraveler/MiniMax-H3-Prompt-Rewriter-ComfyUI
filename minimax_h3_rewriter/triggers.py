@@ -68,12 +68,13 @@ class Trigger:
     words: str
     where: str
     on: bool
+    exact: bool = False
 
     @property
     def pieces(self) -> tuple[str, ...]:
         """The row's words as the separate triggers they may be.
 
-        One row is one adapter, and an adapter can answer to more than one
+        An exact row is a single literal prefix. For other rows an adapter can answer to more than one
         word. Commas are how anybody writes those, so commas are the split.
 
         It matters beyond tidiness: the check for "already in the prompt" runs
@@ -81,6 +82,8 @@ class Trigger:
         entirely because one of its words is in the text, or added entire and
         duplicate that word. Neither is what was asked for.
         """
+        if self.exact:
+            return (self.words,) if self.words.strip() else ()
         return tuple(part.strip() for part in self.words.split(",") if part.strip())
 
     @property
@@ -96,8 +99,9 @@ def _row(item) -> Trigger | None:
     if not isinstance(item, dict):
         return None
 
-    words = str(item.get("words") or "").strip()
-    if not words:
+    words = str(item.get("words") or "")
+    exact = item.get("exact") is True
+    if not words.strip():
         return None
 
     where = str(item.get("where") or BODY)
@@ -107,7 +111,8 @@ def _row(item) -> Trigger | None:
     raw = item.get("on", True)
     return Trigger(
         name=str(item.get("name") or "").strip(),
-        words=words,
+        words=words if exact else words.strip(),
+        exact=exact,
         where=where,
         on=bool(True if raw is None else raw),
     )
@@ -116,7 +121,7 @@ def _row(item) -> Trigger | None:
 def entries(value) -> tuple[Trigger, ...]:
     """What the workflow has in its list, in the order the list has it.
 
-    The widget holds a JSON array of ``{name, words, where, on}`` objects, and
+    The widget holds a JSON array of ``{name, words, where, on, exact}`` objects, and
     that is what a saved workflow carries. Two friendlier shapes are read as
     well, because they are what somebody driving the API by hand writes first
     and refusing them would be a puzzle rather than a rule: an array of plain
@@ -148,7 +153,7 @@ def _wordish(char: str) -> bool:
     return char.isalnum() or char == "_"
 
 
-def _phrase(words: str) -> re.Pattern | None:
+def _phrase(words: str, *, exact=False) -> re.Pattern | None:
     """A matcher for one trigger, forgiving about the whitespace inside it.
 
     Boundaries rather than a plain substring test: "man" must not be found
@@ -160,22 +165,24 @@ def _phrase(words: str) -> re.Pattern | None:
     training sets -- has no word boundary there, and demanding one would make
     it unfindable, which fails the other way: added again on every run.
     """
-    parts = [re.escape(part) for part in words.split()]
-    if not parts:
+    if not words or not words.strip():
         return None
     lead = r"(?<!\w)" if _wordish(words[0]) else ""
     tail = r"(?!\w)" if _wordish(words[-1]) else ""
+    if exact:
+        return re.compile(lead + re.escape(words) + tail)
+    parts = [re.escape(part) for part in words.split()]
     return re.compile(lead + r"\s+".join(parts) + tail, re.IGNORECASE)
 
 
-def present(text: str, words: str) -> bool:
+def present(text: str, words: str, *, exact=False) -> bool:
     """Is this trigger already in the prompt?
 
-    Case is ignored. A trigger is a word the tokenizer has to see, not a
+    By default case is ignored. A trigger is a word the tokenizer has to see, not a
     spelling the writer has to match, and adding "ohwx man" to a text that
     already opens on "Ohwx man" would be this node arguing with itself.
     """
-    pattern = _phrase((words or "").strip())
+    pattern = _phrase(words if exact else (words or "").strip(), exact=exact)
     return bool(pattern and pattern.search(text or ""))
 
 
@@ -199,11 +206,22 @@ def _field_here(text: str, placement: str) -> tuple[str, int | None]:
     return "", None
 
 
-def _closed(block: str, tail: str) -> str:
+def join_words(words) -> str:
+    """Keep separators already supplied by an exact row, including a final comma and space."""
+    parts = []
+    for word in words:
+        if parts and not parts[-1][-1].isspace():
+            separator = " " if parts[-1].endswith(",") else SEPARATOR
+            parts.append(separator.rstrip() if word[0].isspace() else separator)
+        parts.append(word)
+    return "".join(parts)
+
+
+def _closed(block: str, tail: str, exact: bool) -> str:
     """The block with whatever it needs to not run into what follows it."""
-    if block[-1:] not in STOPS:
+    if not exact and block[-1:] not in STOPS:
         block += "."
-    if tail[:1] and not tail[:1].isspace():
+    if tail and not tail[0].isspace() and not block[-1].isspace():
         block += " "
     return block
 
@@ -224,15 +242,20 @@ def insert(text: str, rows) -> tuple[str, tuple[str, ...], list[tuple[str, str]]
     added: list[str] = []
     wanted: dict[str, list[str]] = {}
     seen: set[str] = set()
+    literal: set[str] = set()
 
     for row in rows:
         if not row.on:
             continue
         for piece in row.pieces:
-            if piece.lower() in seen:
+            if row.exact:
+                if piece in literal or piece in added:
+                    continue
+                literal.add(piece)
+            elif piece.lower() in seen:
                 continue
             seen.add(piece.lower())
-            if present(text, piece):
+            if present(text, piece, exact=row.exact):
                 findings.append((
                     "info",
                     f"'{piece}' is already in the prompt, so it was left where it is. "
@@ -251,9 +274,9 @@ def insert(text: str, rows) -> tuple[str, tuple[str, ...], list[tuple[str, str]]
             "the prompt coming in is empty, so the trigger words are the whole of what "
             "goes out. Usually that means the input is not connected to anything yet.",
         ))
-        return SEPARATOR.join(added), tuple(added), findings
+        return join_words(added), tuple(added), findings
 
-    edits: list[tuple[int, str]] = []
+    edits: list[tuple[int, str, bool]] = []
     top: list[str] = []
     end: list[str] = []
     sections: dict[str, str] | None = None
@@ -266,7 +289,8 @@ def insert(text: str, rows) -> tuple[str, tuple[str, ...], list[tuple[str, str]]
             end.extend(pieces)
             continue
 
-        listed = SEPARATOR.join(pieces)
+        listed = join_words(pieces)
+        exact_end = pieces[-1] in literal
         field, offset = _field_here(text, placement)
         if offset is None:
             findings.append((
@@ -284,21 +308,22 @@ def insert(text: str, rows) -> tuple[str, tuple[str, ...], list[tuple[str, str]]
             findings.append((
                 "info",
                 f"'{field}' says '{said}' in this prompt, so it now reads "
-                f"'{listed}. {said}' -- a field naming something and saying there is "
+                f"'{_closed(listed, said, exact_end)}{said}' -- a field naming something and saying there is "
                 f"none of it. The words are in and nothing was taken out, but "
                 f"'{TOP}' or '{END}' may be the better home for them.",
             ))
-        edits.append((offset, listed))
+        edits.append((offset, listed, exact_end))
 
-    for offset, block in sorted(edits, reverse=True):
+    for offset, block, exact_end in sorted(edits, reverse=True):
         head, tail = text[:offset], text[offset:]
-        if head and not head[-1:].isspace():
+        if head and not head[-1].isspace() and not block[0].isspace():
             head += " "
-        text = head + _closed(block, tail) + tail
+        text = head + _closed(block, tail, exact_end) + tail
 
     if top:
-        text = SEPARATOR.join(top) + "\n\n" + text
+        text = join_words(top) + "\n\n" + text
     if end:
-        text = text.rstrip() + "\n\n" + SEPARATOR.join(end)
+        # A preceding exact trigger can be the last content of an empty field.
+        text = (text if literal else text.rstrip()) + "\n\n" + join_words(end)
 
     return text, tuple(added), findings

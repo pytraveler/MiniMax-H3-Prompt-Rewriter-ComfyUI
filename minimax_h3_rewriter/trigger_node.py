@@ -16,7 +16,7 @@ from comfy_api.latest import io
 
 from .nodes import CATEGORY
 from .progress import NodeProgress, announce
-from .triggers import SEPARATOR, entries, insert
+from .triggers import entries, insert, join_words
 
 WHAT_IT_IS = (
     "Adds LoRA trigger words to a finished prompt, from a list kept on the node: a tick, "
@@ -50,7 +50,9 @@ TRIGGERS_TOOLTIP = (
     "The list, drawn by this pack's own interface. One row is one adapter: a grip, a tick, "
     "a name for your own use, the words that go into the prompt verbatim, where they go, "
     "and a cross to remove the row.\n\n"
-    "A row can hold several words separated by commas, which is what an adapter with more "
+    "Enable Exact to keep the entire row together, including case, commas and spaces. "
+    "In the API, set exact to true on that row.\n\n"
+    "By default a row can hold several words separated by commas, which is what an adapter with more "
     "than one trigger needs. They are checked and added one at a time, so a row is never "
     "half-duplicated. Triggers that want different parts of the prompt want different "
     "rows.\n\n"
@@ -155,7 +157,7 @@ class MiniMaxH3LoraTriggers(io.ComfyNode):
         if not live:
             progress.finish("no triggers switched on")
         elif added:
-            progress.finish(f"{len(added)} added\n{SEPARATOR.join(added)}")
+            progress.finish(f"{len(added)} added\n{join_words(added)}")
         else:
             progress.finish(f"{len(live)} on, all of them already in the prompt")
 
@@ -163,7 +165,7 @@ class MiniMaxH3LoraTriggers(io.ComfyNode):
 
         return io.NodeOutput(
             text,
-            SEPARATOR.join(added),
+            join_words(added),
             "\n".join(message for _level, message in findings),
         )
 

@@ -59,6 +59,12 @@ class SectionSpec:
 
 
 SECTIONS: dict[str, SectionSpec] = {
+    "gemma_extend": SectionSpec(
+        key="gemma_extend", title="Gemma Prompt Extend",
+        blurb="Wuli-art Gemma 4 E4B or 12B. Both SFT (safetensors) and GGUF handle all five tasks.",
+        formats=(catalog.FORMAT_GGUF, catalog.FORMAT_SAFETENSORS), default_format=catalog.FORMAT_GGUF,
+        mmproj=MMPROJ_REQUIRED, mmproj_needs=("vision",),
+    ),
     "qwen_rewriters": SectionSpec(
         key="qwen_rewriters", title="Full Qwen rewriters",
         blurb=("Full LightX2V Qwen3.5 9B / Qwen3.8 27B checkpoints, or their GGUF conversions. "
@@ -174,6 +180,7 @@ def _at(*pairs: tuple[str, str]) -> tuple[NodeSection, ...]:
 
 
 NODE_SECTIONS: dict[str, tuple[NodeSection, ...]] = {
+    "MiniMaxH3GemmaPromptExtend": _at(("model", "gemma_extend")),
     "MiniMaxH3QwenRewriter": _at(("model", "qwen_rewriters")),
     "MiniMaxH3MultiClipWriter": _at(("writer_model", "writers"), ("caption_model", "captioners")),
     "MiniMaxH3ImagePromptWriter": _at(("writer_model", "writers"), ("caption_model", "captioners")),
@@ -218,6 +225,10 @@ def sections_of(node_id: str) -> tuple[str, ...]:
 def requirements(section: str) -> list[str]:
     """What has to be true of an entry here, in the words the window prints."""
     found = spec(section)
+    if section == "gemma_extend":
+        return ["SFT: one Wuli-art .safetensors file (BF16, FP8 scaled or INT8). ComfyUI loads it directly.",
+                "GGUF: Gemma 4 Prompt Extend E4B or 12B with its matching vision projector.",
+                "All quants of the same size share one mmproj. E4B and 12B need different projectors."]
     if section == "qwen_rewriters":
         return ["SFT: full qwen3_5 checkpoint with vision encoder and LM head (9B or 27B).",
                 "GGUF: qwen35, 32 x 4096 or 64 x 5120, plus the matching vision mmproj.",
@@ -260,6 +271,7 @@ def requirements(section: str) -> list[str]:
 
 
 _CHOICE_SOURCE = {
+    "gemma_extend": ("gemma_models", "model_choices"),
     "qwen_rewriters": ("qwen_models", "model_choices"),
     "models": ("nodes", "model_choices"),
     "models_8b": ("writer_8b", "model_choices"),
@@ -291,6 +303,7 @@ def choices(section: str, mapping: dict | None = None) -> list[str]:
 
 
 _MAP_SOURCE = {
+    "gemma_extend": ("gemma_models", "_build_model_map"),
     "qwen_rewriters": ("qwen_models", "_build_model_map"),
     "models": ("nodes", "_build_model_map"),
     "models_8b": ("writer_8b", "_build_model_map"),
@@ -323,6 +336,10 @@ def on_disk(section: str, fmt: str, repo: str, file: str = "", mmproj: str = "")
     the entry would have run.
     """
     try:
+        if fmt == catalog.FORMAT_SAFETENSORS:
+            from .gemma_models import native_path
+            where = native_path(repo, file)
+            return (where,) if where else ()
         if fmt != catalog.FORMAT_GGUF:
             where = paths.present_folder(repo)
             return (where,) if where else ()
@@ -448,6 +465,12 @@ def clean_entry(section: str, raw: dict) -> dict:
         raise catalog.CatalogWriteError(
             "A GGUF entry needs the file name inside the repository, not just the repository."
         )
+    if fmt == catalog.FORMAT_SAFETENSORS:
+        file = entry.get("file", "")
+        if not file.lower().endswith(".safetensors") or entry.get("mmproj"):
+            raise catalog.CatalogWriteError("Gemma SFT needs one .safetensors file with vision included. Clear mmproj.")
+        if any(c in file for c in "*?[") or ".." in file.replace("\\", "/").split("/"):
+            raise catalog.CatalogWriteError("Select one .safetensors file by its exact name.")
     if fmt == catalog.FORMAT_TRANSFORMERS:
         stray = [one for one in ("file", "mmproj") if entry.get(one)]
         if stray:
@@ -604,6 +627,12 @@ def _check_local_gguf(section: str, entry: dict, model: str, projector: str, lin
             f"not be read. It is fetched on the first run.",
         )
         return
+    if section == "gemma_extend":
+        from .gemma_models import projector_problem
+        trouble = projector_problem(model, projector)
+        if trouble:
+            _say(lines, "bad", trouble)
+            return
     carried = discovery.gguf_header(projector)
     missing = [one for one in found.mmproj_needs if not carried.get(one)]
     if missing:
@@ -694,7 +723,13 @@ def _listed_here(folder: str) -> list[tuple[str, int]]:
     return found
 
 
-def repo_files(section: str, repo: str) -> dict:
+def _native_offers(files):
+    choices = [{"file": name, "name": Path(name).stem, "gb": _gigabytes(size)}
+               for name, size in files if name.lower().endswith(".safetensors")]
+    return {"files": sorted(choices, key=lambda one: one["gb"])[:SHOWN_REPO_FILES], "projectors": [], "split": 0}
+
+
+def repo_files(section: str, repo: str, fmt: str = catalog.FORMAT_GGUF) -> dict:
     """'Check it' with a repository and no file yet: what is in it to pick from.
 
     A folder on this machine is read as it stands; anything else that reads as
@@ -728,6 +763,13 @@ def repo_files(section: str, repo: str) -> dict:
         return {"verdict": "bad", "lines": lines, "download_gb": None, **nothing}
 
     found = spec(section)
+    if fmt == catalog.FORMAT_SAFETENSORS:
+        offers = _native_offers(listed)
+        if offers["files"]:
+            _say(lines, "good", "Choose one Gemma Prompt Extend .safetensors file below.")
+        else:
+            _say(lines, "bad", "No .safetensors files found here.")
+        return {"verdict": _worst(lines), "lines": lines, "download_gb": None, **offers}
     offers = _gguf_offers(section, listed)
     models, projectors, split = offers["files"], offers["projectors"], offers["split"]
     where = "This folder" if here else f"'{repo}'"
@@ -784,7 +826,8 @@ def _check_remote(section: str, entry: dict, lines: list, picks: dict) -> float 
         )
         return None
 
-    if entry.get("format") == catalog.FORMAT_GGUF:
+    native = entry.get("format") == catalog.FORMAT_SAFETENSORS
+    if native or entry.get("format") == catalog.FORMAT_GGUF:
         from . import download
 
         wanted = tuple(one for one in (entry.get("file"), entry.get("mmproj")) if one)
@@ -796,7 +839,8 @@ def _check_remote(section: str, entry: dict, lines: list, picks: dict) -> float 
         chosen = download.select_files(listed, allow=wanted)
         count, size = len(chosen), sum(item.size for item in chosen)
         if count < len(wanted):
-            picks.update(_gguf_offers(section, [(one.path, one.size) for one in listed]))
+            files = [(one.path, one.size) for one in listed]
+            picks.update(_native_offers(files) if native else _gguf_offers(section, files))
             picks["files"] = picks["files"][:SHOWN_REPO_FILES]
             picks["projectors"] = picks["projectors"][:SHOWN_REPO_FILES]
             offered = picks["files"] or picks["projectors"]
@@ -808,6 +852,10 @@ def _check_remote(section: str, entry: dict, lines: list, picks: dict) -> float 
             )
             return None
         gigabytes = round(size / 1_000_000_000, 2)
+        if native:
+            _say(lines, "good", f"Found the selected file in '{repo}' ({gigabytes:g} GB). "
+                 "The node checks the Gemma model and vision weights after download.")
+            return gigabytes
         _say(
             lines, "good",
             f"'{repo}' has all {count} named files, {gigabytes:g} GB in total. The header "
@@ -852,7 +900,20 @@ def check(section: str, entry: dict) -> dict:
     picks: dict = {}
     size: float | None = None
 
-    if entry.get("format") == catalog.FORMAT_GGUF:
+    if entry.get("format") == catalog.FORMAT_SAFETENSORS:
+        from .gemma_models import native_size
+        where = on_disk(section, catalog.FORMAT_SAFETENSORS, entry.get("repo", ""), entry["file"])
+        if where:
+            try:
+                family = native_size(where[0])
+                _say(lines, "good", f"Found Gemma 4 {family} with vision. ComfyUI loads this file directly.")
+            except ValueError as error:
+                _say(lines, "bad", str(error))
+        elif _status(entry, ()) == "missing":
+            _say(lines, "bad", "The local .safetensors file is missing or empty.")
+        else:
+            size = _check_remote(section, entry, lines, picks)
+    elif entry.get("format") == catalog.FORMAT_GGUF:
         repo, file, mmproj = (str(entry.get(key) or "") for key in ("repo", "file", "mmproj"))
         where = on_disk(section, catalog.FORMAT_GGUF, repo, file, mmproj)
         model = where[0] if where else _local_copy(repo, file)
@@ -939,13 +1000,13 @@ def _entry_directory(section: str, entry: dict, held: tuple[str, ...], status: s
     """Folder holding the weights, or the destination the loader will use."""
     fmt = str(entry.get("format") or spec(section).default_format).lower()
     repo = str(entry.get("repo") or "")
-    if fmt != catalog.FORMAT_GGUF:
+    if fmt == catalog.FORMAT_TRANSFORMERS:
         return held[0] if held else paths.resolve_source(repo, "")[1]
     if held:
         return os.path.dirname(held[0])
     file = str(entry.get("file") or "")
     if status == "download":
-        root = paths.local_dir_for_repo(repo) if spec(section).needs_mmproj else paths.models_root()
+        root = paths.local_dir_for_repo(repo) if fmt == catalog.FORMAT_GGUF and spec(section).needs_mmproj else paths.models_root()
         return os.path.dirname(os.path.join(root, file))
     local = paths.catalog_file(repo, file)
     if not local and os.path.isabs(repo):
@@ -959,7 +1020,7 @@ def _scanned_folder(section, label, choice, roots) -> str:
     if label.startswith(LOCAL_PREFIX + "HF cache: "):
         return "HF cache"
     directory = choice.reference
-    if getattr(choice, "fmt", spec(section).default_format) == catalog.FORMAT_GGUF:
+    if getattr(choice, "fmt", spec(section).default_format) != catalog.FORMAT_TRANSFORMERS:
         directory = os.path.dirname(directory)
     return _folder_label(directory, roots)
 
@@ -1079,6 +1140,9 @@ def seed_names_of(section: str) -> set[str]:
 def gguf_problem(section: str, path: str) -> str:
     """Why this GGUF cannot serve in this list, or an empty string when it can."""
     found = spec(section)
+    if section == "gemma_extend":
+        from .gemma_models import gguf_problem as gemma_problem
+        return gemma_problem(path)
     if section == "qwen_rewriters":
         from .qwen_models import gguf_problem as full_qwen_problem
         return full_qwen_problem(path)

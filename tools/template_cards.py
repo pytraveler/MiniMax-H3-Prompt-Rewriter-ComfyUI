@@ -166,6 +166,13 @@ CARDS = [
         "accent": LIGHT,
         "chain": ["storyboard", "MultiClip Writer", "clip prompts"],
     },
+    {
+        "number": "14", "name": "14 - Expand a prompt with Gemma", "title": "Expand a prompt with Gemma",
+        "line": "Use the same Gemma 4 GGUF for text, exact frames or ordered references.",
+        "cost": "E4B Q5_K_M and its projector need 6.71 GB on disk. No video weights.",
+        "accent": LIGHT,
+        "chain": ["your idea", "Gemma Options", "Prompt Extend", "H3 prompt"],
+    },
 ]
 
 

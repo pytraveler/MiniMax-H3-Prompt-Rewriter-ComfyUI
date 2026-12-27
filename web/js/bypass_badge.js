@@ -10,6 +10,7 @@ const WRITERS = [
     "MiniMaxH3ApiUniversalWriter",
     "MiniMaxH3MultiClipWriter",
     "MiniMaxH3UniversalRewriter",
+    "MiniMaxH3GemmaPromptExtend",
     "MiniMaxH3QwenRewriter",
     "MiniMaxH3PH3Writer",
     "MiniMaxH3ImagePromptWriter",

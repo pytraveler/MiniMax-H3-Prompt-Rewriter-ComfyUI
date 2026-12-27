@@ -11,9 +11,9 @@ import { MARGIN, installBaseStyle, installStyle, onRefresh, ratiosHeight, refres
     renderSegments, repaintOn, replaceWithDom, setWidgetValue, showWidget, widgetNamed, widgetValues } from "./mmx_controls.js";
 
 const NODE = "MiniMaxH3QwenRewriter";
+const GEMMA = "MiniMaxH3GemmaPromptExtend";
 const OPTIONS = "MiniMaxH3QwenRewriterOptions";
 const STATE = "__minimaxH3ApiWriter";
-const ORDER = "minimax_h3_qwen_widget_order";
 const active = new Set();
 let refreshSwitches;
 
@@ -60,7 +60,7 @@ function render(node) {
             warning.className = "mmx-qwen-audio-warning";
             warning.textContent = "!";
             const field = entry.sound ? "Clip sound description" : "Sound description";
-            warning.title = `${entry.role} ${entry.number} (${entry.name}): Qwen cannot hear reference audio. `
+            warning.title = `${entry.role} ${entry.number} (${entry.name}): ${state.gemma ? "Gemma" : "Qwen"} cannot hear reference audio. `
                 + `It reads your sound description. Click ! or + instr, fill '${field}', then 'Save instructions'. `
                 + (entry.sound ? "To keep only the video, click the chip's top label to turn off sound."
                     : entry.stack ? "To omit this audio, click the body of its chip."
@@ -76,8 +76,8 @@ function render(node) {
     }
     if (!entries.length) state.strip.textContent = stackConnected(node) ? "Run Ref2VA to load the RefMod Stack chips."
         : "Connect IMAGE, VIDEO, AUDIO or a decoded RefMod to ref_0.";
-    const family = checkpointFamily(widgetNamed(node, "model")?.value);
-    state.renderModes?.();
+    const family = state.gemma ? "" : checkpointFamily(widgetNamed(node, "model")?.value);
+    state.renderModes?.(entries, state.strip);
     renderSegments(state.tasks, widgetValues(node, "task").map((name) => {
         const wanted = { I2VA: 1, L2VA: 1, FL2VA: 2 }[name];
         const regular = enabled.filter((entry) => !entry.stack);
@@ -93,15 +93,18 @@ function render(node) {
     }));
     renderRatios(node, state.ratios, "resolution");
     applyDurationCeiling(node);
-    state.note.textContent = family === "Ref2VA"
+    state.note.textContent = state.gemma
+        ? (task === "Ref2VA" ? "Gemma: ordered references and sampled video frames."
+            : "Gemma: one model for all tasks. Pictures set the exact first or last frame.")
+        : family === "Ref2VA"
         ? "Ref2VA: ordered images, timestamped video frames and explicit sound descriptions."
         : "FL2VA checkpoint: T2VA / I2VA / L2VA / FL2VA. Pictures are exact first/last frames.";
     if (enabled.some((entry) => entry.kind === "audio" || entry.sound)) {
-        state.note.textContent += " Audio: text descriptions through + instr; this checkpoint has no audio encoder.";
+        state.note.textContent += " Describe audio through + instr. The node only sends text for sound.";
     }
 }
 
-function build(node) {
+function build(node, gemma) {
     installBaseStyle();
     installStripStyle();
     installStyle("minimax-h3-qwen-style", `
@@ -118,10 +121,6 @@ function build(node) {
 .mmx-qwen-hint { flex: 0 0 12px; font-size: 9px; line-height: 12px; color: var(--descrip-text, #aaa);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mmx-qwen-note { font: 10px system-ui, sans-serif; color: var(--descrip-text, #aaa); overflow: hidden; }
-.mmx-api-instruction { max-width: 420px; background: var(--comfy-menu-bg, #353535);
-    color: var(--input-text, #ddd); border: 1px solid #666; border-radius: 6px; }
-.mmx-api-instruction textarea { display: block; width: min(380px, 75vw); height: 120px; margin: 10px 0; }
-.mmx-api-instruction-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
 `);
     const holder = document.createElement("div");
     holder.className = "mmx-qwen-refs";
@@ -136,7 +135,7 @@ function build(node) {
     ratios.className = "mmx-ratios";
     const note = document.createElement("div");
     note.className = "mmx-qwen-note";
-    node[STATE] = { strip, tasks, ratios, note, count: 0, dragging: false, syncing: false };
+    node[STATE] = { strip, tasks, ratios, note, gemma, count: 0, dragging: false, syncing: false };
     active.add(node);
     for (const name of ["reference_instructions", "reference_descriptions", "library_pick"]) showWidget(node, name, false);
     replaceWithDom(node, "reference_layout", "minimaxh3_qwen_references", holder,
@@ -152,7 +151,7 @@ function build(node) {
         const previous = widget.callback;
         widget.callback = function () {
             const result = previous?.apply(this, arguments);
-            if (name === "model") {
+            if (!gemma && name === "model") {
                 const family = checkpointFamily(widget.value);
                 const task = widgetNamed(node, "task")?.value;
                 if (family === "Ref2VA" && task !== "Ref2VA") setWidgetValue(node, "task", "Ref2VA");
@@ -171,10 +170,10 @@ function build(node) {
     queueMicrotask(() => syncSlots(node));
 }
 
-function namedWidgetOrder(nodeType) {
+function namedWidgetOrder(nodeType, orderKey) {
     const configure = nodeType.prototype.configure;
     nodeType.prototype.configure = function (info, ...rest) {
-        const order = info?.properties?.[ORDER];
+        const order = info?.properties?.[orderKey];
         if (!Array.isArray(order) || !Array.isArray(info.widgets_values)) return configure.call(this, info, ...rest);
         const saved = new Map(order.map((name, index) => [name, info.widgets_values[index]]));
         const values = (this.widgets || []).map((widget) => saved.has(widget.name) ? saved.get(widget.name) : widget.value);
@@ -184,7 +183,7 @@ function namedWidgetOrder(nodeType) {
     const serialize = nodeType.prototype.onSerialize;
     nodeType.prototype.onSerialize = function (info) {
         const result = serialize?.apply(this, arguments);
-        info.properties = { ...info.properties, [ORDER]: (this.widgets || []).map((widget) => widget.name) };
+        info.properties = { ...info.properties, [orderKey]: (this.widgets || []).map((widget) => widget.name) };
         return result;
     };
 }
@@ -221,17 +220,18 @@ app.registerExtension({
             repaintOn(nodeType, optionControls);
             return;
         }
-        if (nodeData.name !== NODE) return;
+        if (nodeData.name !== NODE && nodeData.name !== GEMMA) return;
         addDurationLimit(nodeType, nodeData);
-        repaintOn(nodeType, build);
+        repaintOn(nodeType, (node) => build(node, nodeData.name === GEMMA));
         addSlotSwitches(nodeType, { prefixes: ["ref_", STACK], enabled: (node, name) => !layoutOf(node).off.includes(name), toggle: toggleReference });
-        namedWidgetOrder(nodeType);
+        namedWidgetOrder(nodeType, nodeData.name === GEMMA ? "minimax_h3_gemma_widget_order" : "minimax_h3_qwen_widget_order");
         const removed = nodeType.prototype.onRemoved;
         nodeType.prototype.onRemoved = function () {
             active.delete(this);
             const state = this[STATE];
             if (state?.strip) releasePreviews(state.strip);
             state?.releaseGesture?.();
+            state?.dialog?.close();
             return removed?.apply(this, arguments);
         };
     },

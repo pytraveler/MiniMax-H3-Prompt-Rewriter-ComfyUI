@@ -298,6 +298,7 @@ def test_node_uses_standard_guide_and_its_output_contract(node_environment, monk
 @pytest.mark.parametrize("mode,marker", [
     ("Motion Transfer", "attribute_transfer"),
     ("Character Replacement", "partially_preserved"),
+    ("Character Replacement (clothing from video)", "original outfit from <Video 1>"),
 ])
 def test_ref_edit_extends_custom_system_and_keeps_user_text(node_environment, mode, marker):
     directory, _ = node_environment
@@ -377,3 +378,24 @@ def test_shipped_cli_sets_and_deletes_dummy_key_without_echo(node_environment, m
     assert admin.main(prefix + ["key-delete", "deepseek"]) == 0
     with pytest.raises(secrets.SecretError, match="no saved API key"):
         secrets.DpapiStore(directory).get(profile)
+
+
+@pytest.mark.parametrize("mode", ["Subject Replacement", "Creative Remake"])
+def test_picture_assignments_in_api_request_and_findings(node_environment, mode):
+    directory, _ = node_environment
+    with fake_server() as api:
+        profile = local_profile(api)
+        config.save_profiles(profiles.ProfileSet((profile,)), directory)
+        api.body = completion("subject_definitions: <Subject 1> is the bag from <Picture 1>.")
+        image = types.SimpleNamespace(shape=(1, 64, 64, 3))
+        result = run_node(profile.id, "Ref2VA", "Keep the location.", "16:9", 5, 512,
+                          system_prompt="My guide.", edit_mode=mode, media_mode="descriptions",
+                          ref_0=image, ref_1=image, ref_2=image,
+                          reference_layout='{"roles":{"ref_1":"Video"},"subjects":{"ref_0":"bag","ref_2":"bag"}}',
+                          reference_descriptions='{"ref_0":"Front","ref_1":"A walk","ref_2":"Back"}')
+        system, user = api.calls[0]["body"]["messages"]
+        assert mode in system["content"]
+        assert "<Subject 1> is bag from <Picture 1> and <Picture 2>." in user["content"]
+        assert "<Picture 1> and <Picture 2> together" in result[-3]
+        assert len(api.calls) == 1
+        assert len(result[-1]["pictures"]) == 2 and len(result[-1]["videos"]) == 1

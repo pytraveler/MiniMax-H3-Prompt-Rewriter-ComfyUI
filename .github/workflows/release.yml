@@ -58,16 +58,23 @@ jobs:
           assert not set(multi_nodes).intersection(NODE_CLASS_MAPPINGS)
           NODE_CLASS_MAPPINGS.update(multi_nodes)
           NODE_DISPLAY_NAME_MAPPINGS.update(multi_names)
+          from minimax_h3_rewriter.gemma_node import NODE_CLASS_MAPPINGS as gemma_nodes
+          from minimax_h3_rewriter.gemma_node import NODE_DISPLAY_NAME_MAPPINGS as gemma_names
+          assert set(gemma_nodes) == {"MiniMaxH3GemmaPromptExtend", "MiniMaxH3GemmaPromptExtendOptions"}
+          assert not set(gemma_nodes).intersection(NODE_CLASS_MAPPINGS)
+          NODE_CLASS_MAPPINGS.update(gemma_nodes)
+          NODE_DISPLAY_NAME_MAPPINGS.update(gemma_names)
           assert NODE_CLASS_MAPPINGS, "NODE_CLASS_MAPPINGS is empty"
           unnamed = sorted(set(NODE_CLASS_MAPPINGS) - set(NODE_DISPLAY_NAME_MAPPINGS))
           assert not unnamed, f"no display name for {unnamed}"
 
           catalog = json.loads(pathlib.Path("minimax_h3_rewriter/models.json").read_text("utf-8"))
-          for section in ("models", "writers", "captioners", "qwen_rewriters"):
+          sections = ("models", "writers", "captioners", "qwen_rewriters", "gemma_extend")
+          for section in sections:
               assert catalog.get(section), f"models.json has no {section}"
 
           print(f"{len(NODE_CLASS_MAPPINGS)} nodes:", ", ".join(sorted(NODE_CLASS_MAPPINGS)))
-          print("models.json:", ", ".join(f"{s} {len(catalog[s])}" for s in ("models", "writers", "captioners", "qwen_rewriters")))
+          print("models.json:", ", ".join(f"{s} {len(catalog[s])}" for s in sections))
           PY
 
       - name: Release notes out of the changelogs

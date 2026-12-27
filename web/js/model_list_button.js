@@ -4,6 +4,7 @@ import { buttonRow, installStyle, setWidgetValue, told, widgetNamed } from "./mm
 import { ask, confirmed, element, footNote, frame, mayClose, warned } from "./mmx_window.js";
 
 const NODE_SECTIONS = {
+    MiniMaxH3GemmaPromptExtend: [["model", "gemma_extend"]],
     MiniMaxH3QwenRewriter: [["model", "qwen_rewriters"]],
     MiniMaxH3MultiClipWriter: [["writer_model", "writers"], ["caption_model", "captioners"]],
     MiniMaxH3ImagePromptWriter: [["writer_model", "writers"], ["caption_model", "captioners"]],
@@ -371,6 +372,8 @@ function openEntryForm(section, held, onSaved) {
         panel.appendChild(picked);
         picked.addEventListener("change", () => {
             format = picked.value;
+            picks.replaceChildren();
+            said.replaceChildren();
             redraw();
         });
     } else {
@@ -435,7 +438,7 @@ function openEntryForm(section, held, onSaved) {
             name: name.value.trim(),
             format,
             repo: repo.value.trim(),
-            file: gguf ? file.value.trim() : "",
+            file: gguf || format === "safetensors" ? file.value.trim() : "",
             mmproj: gguf && section.mmproj !== "unused" ? mmproj.value.trim() : "",
             download_gb: size.value.trim(),
             vram: vram.value.trim(),
@@ -445,9 +448,16 @@ function openEntryForm(section, held, onSaved) {
 
     function redraw() {
         const gguf = format === "gguf";
-        fileRow.hidden = !gguf;
+        const native = format === "safetensors";
+        fileRow.hidden = !gguf && !native;
+        file.placeholder = native ? "gemma4_e4b_h3_pe_bf16.safetensors" : "Qwen3.5-4B-Q4_K_M.gguf";
+        if (section.key === "gemma_extend") {
+            name.placeholder = native ? "Gemma 4 E4B Prompt Extend SFT BF16" : "Gemma 4 E4B Prompt Extend Q5_K_M";
+            repo.placeholder = native ? "Wuli-art/Gemma4-for-MiniMax-H3-Prompt-Extend" : "pytraveler/MiniMax-H3-Prompt-Extend-Gemma4-E4B-GGUF";
+            if (gguf) file.placeholder = "MiniMax-H3-Prompt-Extend-Gemma4-E4B-Q5_K_M.gguf";
+        }
         projRow.hidden = !gguf || section.mmproj === "unused";
-        picks.hidden = !gguf;
+        picks.hidden = fileRow.hidden;
         shown.textContent = previewLabel(values()) || "(nothing yet)";
 
         moved.replaceChildren();
@@ -538,7 +548,7 @@ function openEntryForm(section, held, onSaved) {
         if (ours(size, sized)) size.value = sized = "";
         redraw();
         markPicked();
-        const needs = section.mmproj === "required";
+        const needs = format === "gguf" && section.mmproj === "required";
         if (!file.value.trim()) {
             renderLines(said, [{ level: "note", text: "Now pick the model." }]);
         } else if (needs && !mmproj.value.trim()) {

@@ -3,7 +3,7 @@ import { api } from "../../scripts/api.js";
 import { installStyle } from "./mmx_controls.js";
 import { copy, element, frame } from "./mmx_window.js";
 
-const TYPES = new Set(["MiniMaxH3QwenRewriter", "MiniMaxH3ApiUniversalWriter"]);
+const TYPES = new Set(["MiniMaxH3GemmaPromptExtend", "MiniMaxH3QwenRewriter", "MiniMaxH3ApiUniversalWriter"]);
 const STATUS = {
     completed: "Completed",
     limit: "Token limit reached",
@@ -12,8 +12,6 @@ const STATUS = {
     failed: "Failed",
 };
 
-// Only this tab receives the event. Keep text out of widgets and graph data,
-// and bound retention when users switch workflows without reloading the tab.
 const records = new Map();
 const key = (workflow, type, id) => JSON.stringify([workflow || "", type, String(id)]);
 const MAX_RECORDS = 16;
@@ -28,7 +26,6 @@ api.addEventListener("minimax_h3_rewriter.reasoning", ({ detail }) => {
     if (viewer?.id === id) viewer.paint();
 });
 
-// A node inside a subgraph runs as e.g. "12:7", never as root node "7".
 function executionId(node, graph = app.graph, seen = new Set()) {
     if (!graph || seen.has(graph)) return null;
     if (node.graph === graph) return String(node.id);

@@ -111,7 +111,7 @@ def server_messages(messages, images):
                 if part["type"] == "image" else dict(part)) for part in content]
         converted.append({"role": message["role"], "content": content})
     if next(iterator, None) is not None:
-        raise ValueError("Internal Qwen reference/image order mismatch.")
+        raise ValueError("Internal reference/image order mismatch.")
     return converted
 
 
@@ -121,6 +121,8 @@ def _ask(server, messages, images, settings, seed, greedy, progress, label="Qwen
             "seed": normalize_seed(seed), "temperature": 0.0 if greedy else settings.temperature,
             "top_p": settings.top_p, "top_k": settings.top_k, "repeat_penalty": settings.repetition_penalty,
             "chat_template_kwargs": {"enable_thinking": settings.thinking}}
+    if hasattr(settings, "min_p"):
+        body["min_p"] = settings.min_p
     request = urllib.request.Request(server.base + "/v1/chat/completions", json.dumps(body).encode("utf-8"),
                                      {"Content-Type": "application/json"})
     pieces, thoughts, usage = [], [], {}
@@ -166,14 +168,15 @@ def _ask(server, messages, images, settings, seed, greedy, progress, label="Qwen
     return text, reasoning, usage
 
 
-def generate_gguf(model_path, projector, messages, images, settings, seed, greedy, keep_loaded, progress, *, label="Qwen"):
+def generate_gguf(model_path, projector, messages, images, settings, seed, greedy, keep_loaded, progress, *,
+                  label="Qwen", server_args=()):
     """Run ordered multimodal messages on the selected GGUF and projector."""
     global _SERVER, _KEY
     binary = llamacpp.ensure_mtmd(settings.llama_backend, settings.auto_download, progress)
     binary = llamacpp.server_beside(binary)
     if not binary:
         raise RuntimeError(f"GGUF {label} rewriting needs llama-server beside llama-mtmd-cli. Set MINIMAX_H3_LLAMA_BIN to a complete current llama.cpp build.")
-    key = (model_path, projector, binary, settings.device, settings.gpu_layers, settings.context_size)
+    key = (model_path, projector, binary, settings.device, settings.gpu_layers, settings.context_size, server_args)
     with resident.in_use(), _LOCK:
         if key != _KEY or _SERVER is None or not _SERVER._healthy():
             unload()
@@ -182,6 +185,7 @@ def generate_gguf(model_path, projector, messages, images, settings, seed, greed
             port = server_engine.free_port()
             command = server_engine.build_command(binary, model_path, projector, port, settings.gpu_layers,
                                                   settings.context_size, settings.device)
+            command.extend(server_args)
             _SERVER = server_engine.Server(binary, command, port, settings.context_size)
             _KEY = key
             try:

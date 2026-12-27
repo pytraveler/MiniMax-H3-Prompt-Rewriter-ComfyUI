@@ -21,7 +21,8 @@ ROOT = Path(__file__).resolve().parent.parent
 SCREENSHOTS = {"docs/node_options.png", "docs/api_options_node.png", "docs/api_universal_writer_node.png",
                "docs/qwen_rewriter_workflow.png", "docs/image_prompt_writer_node.png",
                "docs/system_prompts_editor.png", "docs/multiclip_writer.png", "docs/multiclip_storyboard.png",
-               "docs/last_reasoning.png"}
+               "docs/last_reasoning.png", "docs/gemma_prompt_extend.png", "docs/ref_subjects.png",
+               "docs/character_clothing.png", "docs/node_lora_triggers.png"}
 REQUIRED = {
     "__init__.py", "pyproject.toml", "requirements.txt", "LICENSE",
     "README.md", "README_RU.md", "README_ZH.md", "CHANGELOG.md", "CHANGELOG_RU.md",
@@ -37,6 +38,8 @@ REQUIRED = {
     "example_workflows/12 - Write with the full Qwen model.jpg",
     "example_workflows/13 - Edit a storyboard.json",
     "example_workflows/13 - Edit a storyboard.jpg",
+    "example_workflows/14 - Expand a prompt with Gemma.json",
+    "example_workflows/14 - Expand a prompt with Gemma.jpg",
 } | SCREENSHOTS
 PRIVATE_DIRS = {".git", ".venv", "__pycache__", ".pytest_cache", ".codex", ".agents", "_user", "refmod_previews"}
 PRIVATE_NAMES = {"api_profiles.json", "api_secrets.enc", "auth.json", "credentials.json",
