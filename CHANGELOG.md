@@ -6,6 +6,11 @@ The version in `pyproject.toml`, the git tag and the release on GitHub always sa
 the same thing; the release workflow refuses a tag that disagrees with
 `pyproject.toml`, or one that neither changelog has a section for.
 
+## 0.43.0 - 2026-12-29
+
+- **Creative Candidate Lab** in Universal Writer and API Universal Writer generates two to four prompts in one writer response. Compare and edit them side by side before rendering.
+- Save individual cards to the Prompt library or regenerate one while keeping the others. **Use this** passes your choice downstream on the next run without calling the model again. The workflow retains the cards and selection.
+
 ## 0.42.0 - 2026-12-27
 
 ### Added

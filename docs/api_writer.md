@@ -477,6 +477,17 @@ Outputs include the full prompt, H3 sections, separate reasoning, findings and
 a JSON report with attempt counts, elapsed time and known token usage. Missing
 usage stays unknown. Connect `prompt` to the H3 generator's prompt input.
 
+## Creative Candidate Lab
+
+Use [Candidate Lab](../README.md#creative-candidate-lab) to compare 2–4 prompts.
+**Generate on next run** makes one request with the current profile, model, input
+media and direction. The cards share `max_tokens`. For `json_object` and `json_schema`
+the provider returns numbered objects such as `candidate_1`, each with the usual
+H3 fields. Lab requests skip `repair_once`. **Regenerate on run** makes one new
+request with the current inputs and optional direction for the selected card.
+Editing, saving and choosing a card make no provider requests. The report for a
+selected card shows zero requests for that run. The workflow stores all cards.
+
 ## Last reasoning
 
 If **Show Text** stays empty after a failed run, open **Last reasoning**

@@ -1239,6 +1239,27 @@ numbered, for [Reference Slots](#minimax-h3-reference-slots) to wire into
 > older install these two go missing and the rest of the pack registers as
 > before.
 
+#### Creative Candidate Lab
+
+**Universal Writer** and **API Universal Writer** can show several takes on the same
+idea before you render. For example, try a tracking shot, an overhead view and a
+close-up while keeping the same subject and duration.
+
+1. Open **Candidate Lab**, choose 2, 3 or 4 prompts and optionally describe what to vary.
+   Click **Generate on next run**, then **Run**. One writer response fills the cards.
+   Only this branch pauses for your choice.
+2. Compare and edit the cards side by side. **Save** adds one card to the Prompt library.
+   To replace just one, enter a direction and click **Regenerate on run** on that card,
+   then **Run**.
+3. Click **Use this**, then **Run**. The selected text goes downstream without another
+   model call. **Clear set** restores normal writing.
+
+The workflow stores the cards and your selection. All alternatives share the output
+token budget. Candidate Lab skips automatic repair. If a response falls short, try
+fewer cards or raise the output limit.
+
+![Three editable sailboat prompts from one local Qwen3VL run](docs/candidate_lab.png)
+
 ### MiniMax-H3 Image Prompt Writer
 
 Expand an image request into a detailed caption for [MiniMax-H3-Image](https://huggingface.co/MiniMaxAI/MiniMax-H3-Image).

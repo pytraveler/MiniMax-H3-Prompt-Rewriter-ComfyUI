@@ -22,7 +22,7 @@ SCREENSHOTS = {"docs/node_options.png", "docs/api_options_node.png", "docs/api_u
                "docs/qwen_rewriter_workflow.png", "docs/image_prompt_writer_node.png",
                "docs/system_prompts_editor.png", "docs/multiclip_writer.png", "docs/multiclip_storyboard.png",
                "docs/last_reasoning.png", "docs/gemma_prompt_extend.png", "docs/ref_subjects.png",
-               "docs/character_clothing.png", "docs/node_lora_triggers.png"}
+               "docs/character_clothing.png", "docs/node_lora_triggers.png", "docs/candidate_lab.png"}
 REQUIRED = {
     "__init__.py", "pyproject.toml", "requirements.txt", "LICENSE",
     "README.md", "README_RU.md", "README_ZH.md", "CHANGELOG.md", "CHANGELOG_RU.md",

@@ -362,8 +362,16 @@ def register() -> None:
 
     @routes.post(f"{PREFIX}/library/save")
     async def library_save(request):
-        """Keep the session record this node is holding, under a name."""
+        """Keep the session answer or the edited card explicitly chosen in the lab."""
         body = await request.json()
+        if "candidate" in body:
+            from .candidates import library_record
+            try:
+                entry = library_record(body)
+                saved = library.add(body.get("file") or library.DEFAULT_FILE, entry)
+            except (ValueError, TypeError, OSError) as error:
+                return web.json_response({"ok": False, "error": str(error)}, status=400)
+            return web.json_response({"ok": True, "record": saved})
         record = memory.recall(body.get("node"))
         if record is None:
             return web.json_response(

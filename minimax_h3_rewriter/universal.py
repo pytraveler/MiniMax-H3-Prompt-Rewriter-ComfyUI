@@ -37,6 +37,7 @@ from comfy_api.latest import io
 
 from . import (
     aspect,
+    candidates,
     checks,
     clip_caption,
     discovery,
@@ -47,6 +48,7 @@ from . import (
     mtmd_engine,
     previews,
     refmods,
+    resident,
     snapshot,
     system_prompts,
 )
@@ -673,6 +675,8 @@ class MiniMaxH3UniversalWriter(io.ComfyNode):
                 ),
                 stacks.input_socket(),
                 ref_edit.input_socket(),
+                io.String.Input("candidate_lab", default="", optional=True, dynamic_prompts=False,
+                                tooltip=candidates.TOOLTIP),
             ],
             outputs=[
                 io.String.Output(display_name="rewritten_prompt"),
@@ -738,8 +742,10 @@ class MiniMaxH3UniversalWriter(io.ComfyNode):
         library_pick="",
         refmod_stack=None,
         edit_mode=ref_edit.STANDARD,
+        candidate_lab="",
     ) -> io.NodeOutput:
         given = dict(locals())
+        given.pop("candidate_lab")
         progress = NodeProgress(cls.hidden.unique_id)
         block = (previous or "").strip()
         empty = ("",) * len(ALL_FIELDS)
@@ -802,9 +808,21 @@ class MiniMaxH3UniversalWriter(io.ComfyNode):
         settings = dict(DEFAULT_OPTIONS)
         if options:
             settings.update(options)
-        system_prompt = system_prompts.resolve(
-            system_prompt, settings.get(system_prompts.FIELD, ""), cls.hidden.unique_id,
-        )
+        lab = candidates.plan(candidate_lab, task, duration, resolution,
+                              ((a.slot, a.kind, a.role, a.sound) for a in assets if task != TEXT_TASK),
+                              edit_mode=edit_mode, layout=(reference_layout, reference_instructions, block))
+        using = lab and lab.mode == "use"
+        reuse_captions = lab and lab.mode in ("use", "replace")
+        if lab and lab.mode in ("use", "review"):
+            resident.settle(keep_model_loaded)
+        if lab and lab.mode == "review":
+            preview = lab.preview(None, 1 + len(ALL_FIELDS) + 3,
+                                  references=((a.kind, a.role) for a in assets if task != TEXT_TASK))
+            return io.NodeOutput(*preview["result"], ui=preview["ui"])
+        if not using:
+            system_prompt = system_prompts.resolve(
+                system_prompt, settings.get(system_prompts.FIELD, ""), cls.hidden.unique_id,
+            )
 
         if task == TEXT_TASK:
             if assets or block:
@@ -818,7 +836,8 @@ class MiniMaxH3UniversalWriter(io.ComfyNode):
             assets = []
         else:
             refuse_mismatch(task, assets, cls.hidden.unique_id)
-            refuse_unseen(assets, cls.hidden.unique_id)
+            if not reuse_captions:
+                refuse_unseen(assets, cls.hidden.unique_id)
             notes = pipeline_notes(
                 task, ((asset.slot, asset.role, asset.value) for asset in assets)
             )
@@ -828,7 +847,7 @@ class MiniMaxH3UniversalWriter(io.ComfyNode):
                 announce(cls.hidden.unique_id, [("warn", note) for note in notes])
 
         sounds = {}
-        if task == REF_TASK:
+        if task == REF_TASK and not reuse_captions:
             sounds, idle = clip_sounds(assets)
             if idle:
                 log.warning("[minimax_h3_rewriter.universal] %s", idle)
@@ -836,7 +855,10 @@ class MiniMaxH3UniversalWriter(io.ComfyNode):
 
         captions: list[str] = []
         empty: list[str] = []
-        if assets:
+        if reuse_captions:
+            block = lab.block
+            captions = [lab.captions]
+        elif assets:
             steps = in_turn(assets, sounds)
             paired = partners(steps, block)
             read = [step for step, _clip in steps if step.value is not None]
@@ -974,22 +996,32 @@ class MiniMaxH3UniversalWriter(io.ComfyNode):
 
         material = "" if task == TEXT_TASK else block
         shown = checks.block_kinds(material)
-        text = _guided_text(
-            task, writer_model, prompt, resolution, duration, material,
-            greedy, seed, keep_model_loaded, settings, progress, system_prompt, edit,
-        )
-
         names = guide_prompt.FIELDS_FOR_MODE[task]
-        text = _fix_once(
-            text, progress,
-            lambda extra: _guided_text(
-                task, writer_model, prompt + extra, resolution, duration, material,
+        if using:
+            text = lab.items[lab.index]
+        else:
+            if lab:
+                edit = ref_edit.extend(edit, lab.instructions())
+            text = _guided_text(
+                task, writer_model, prompt, resolution, duration, material,
                 greedy, seed, keep_model_loaded, settings, progress, system_prompt, edit,
-            ),
-            names, task=task, duration=duration,
-            having=shown,
-            fallback=guide_prompt.BODY_FIELD[task], settings=settings, bindings=bindings,
-        )
+            )
+            if lab:
+                preview = lab.preview(text, 1 + len(ALL_FIELDS) + 3, block=block,
+                                      captions="\n".join(captions), references=((a.kind, a.role) for a in assets))
+                progress.finish("Choose a prompt in Candidate Lab")
+                return io.NodeOutput(*preview["result"], ui=preview["ui"])
+
+            text = _fix_once(
+                text, progress,
+                lambda extra: _guided_text(
+                    task, writer_model, prompt + extra, resolution, duration, material,
+                    greedy, seed, keep_model_loaded, settings, progress, system_prompt, edit,
+                ),
+                names, task=task, duration=duration,
+                having=shown,
+                fallback=guide_prompt.BODY_FIELD[task], settings=settings, bindings=bindings,
+            )
         _head, sections = split_sections(text, names, fallback=guide_prompt.BODY_FIELD[task])
         _report(
             progress, text, sections, names,

@@ -19,6 +19,7 @@ import {
     warned,
 } from "./mmx_window.js";
 import { recordFor } from "./repeat_last.js";
+import { labButtons, refreshLab } from "./candidate_lab.js";
 import { reasoningButtons } from "./last_reasoning.js";
 import { toast } from "./self_check.js";
 
@@ -312,8 +313,8 @@ function held(node, cannot, note) {
     return null;
 }
 
-function openSave(node, button) {
-    const summary = held(
+function openSave(node, button, candidate = null) {
+    const summary = candidate ? { preview: candidate.text.slice(0, 320) } : held(
         node,
         "save",
         "A prompt handed on from the library is not kept here either -- that one is " +
@@ -323,7 +324,7 @@ function openSave(node, button) {
 
     const { panel, close, handle } = libraryFrame(false, { sticky: true });
 
-    panel.appendChild(element("h3", "mmxlib-title", "Save the last prompt"));
+    panel.appendChild(element("h3", "mmxlib-title", candidate ? "Save candidate" : "Save the last prompt"));
     panel.appendChild(
         element(
             "p",
@@ -355,7 +356,7 @@ function openSave(node, button) {
     panel.appendChild(file);
 
     const about = element("div", "mmxlib-about");
-    about.appendChild(element("div", "", describeRun(summary)));
+    about.appendChild(element("div", "", candidate ? "Candidate Lab / " + candidate.task : describeRun(summary)));
     if (summary?.preview) about.appendChild(element("div", "mmxlib-preview", summary.preview));
     panel.appendChild(about);
 
@@ -365,6 +366,7 @@ function openSave(node, button) {
     const cancel = element("button", "", "Cancel");
     const save = element("button", "mmxlib-go", "Save");
     take.addEventListener("click", async () => {
+        if (candidate) return copy(candidate.text, take);
         const { ok, payload } = await ask(
             `/minimax_h3_rewriter/memory/text?node=${encodeURIComponent(node.id)}`
         );
@@ -389,6 +391,7 @@ function openSave(node, button) {
         save.disabled = true;
         problem.textContent = "";
         const result = await ask("/minimax_h3_rewriter/library/save", {
+            ...(candidate ? { candidate } : {}),
             node: String(node.id),
             file: file.value,
             name: name.value,
@@ -1038,6 +1041,7 @@ function addButtons(nodeType) {
             }]),
         ]);
 
+        const lab = labButtons(node, openSave);
         const { widget: browse, buttons } = buttonRow(this, "mmx_library", [
             {
                 label: BROWSE_LABEL,
@@ -1045,7 +1049,10 @@ function addButtons(nodeType) {
                 onClick: (button) => openLibrary(node, button),
             },
             ...reasoningButtons(node),
+            ...lab,
         ]);
+        if (lab.length) node.mmxLabButton = buttons.at(-1);
+        refreshLab(node);
         browse.mmxlibBrowse = buttons[0];
 
         const repeat = widgetNamed(this, REPEAT);
@@ -1066,6 +1073,7 @@ function addButtons(nodeType) {
     const onConfigure = nodeType.prototype.onConfigure;
     nodeType.prototype.onConfigure = function () {
         const result = onConfigure?.apply(this, arguments);
+        refreshLab(this);
         showWidget(this, PICK, false);
         relabel(this);
         return result;

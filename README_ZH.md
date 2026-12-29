@@ -1092,6 +1092,23 @@ Load Image、Load Video、Load Audio 或 VideoHelperSuite 的加载器，中间�
 > 自动增长的输入是 v3 节点 API 里的 `io.Autogrow`。装在旧版本上，这两个节点会直接
 > 不出现，节点包的其余部分照常注册。
 
+#### Creative Candidate Lab
+
+**Universal Writer** 和 **API Universal Writer** 可以在生成视频之前比较同一创意的多个提示词版本。
+例如，保持主体和时长不变，分别尝试跟拍、俯拍和特写。
+
+1. 打开 **Candidate Lab**，选择 2、3 或 4 个版本，也可以填写希望改变的内容。
+   点击 **Generate on next run**，再点击 **Run**。模型一次返回所有候选提示词，当前分支会暂停等待选择。
+2. 并排比较和编辑各张卡片。点击 **Save** 可将单个版本保存到提示词库。
+   如需只重写其中一个版本，填写修改要求，点击该卡片的 **Regenerate on run**，然后点击 **Run**。
+3. 点击 **Use this**，再点击 **Run**。节点将选中的文本传给下游，无需再次调用模型。
+   点击 **Clear set** 恢复普通写作模式。
+
+工作流会保存卡片和当前选择。所有候选版本共享输出 token 上限。Candidate Lab 会跳过自动修复。
+如果回答不完整，请减少候选数量或提高输出上限。
+
+![本地 Qwen3VL 一次生成的三个帆船场景提示词](docs/candidate_lab.png)
+
 ### MiniMax-H3 Image Prompt Writer
 
 将简短请求扩写为 [MiniMax-H3-Image](https://huggingface.co/MiniMaxAI/MiniMax-H3-Image)

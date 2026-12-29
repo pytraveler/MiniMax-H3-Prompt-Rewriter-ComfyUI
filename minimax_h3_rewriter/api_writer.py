@@ -8,7 +8,7 @@ import time
 from dataclasses import replace
 
 from . import api_config, checks, guide_prompt, guides, library, memory, previews, snapshot, system_prompts
-from . import reasoning, ref_edit
+from . import candidates, reasoning, ref_edit
 from . import refmod_stack as stacks
 from .api_client import ApiClient, ApiError, prepare_payload, validate_job
 from .api_contract import ContractError, Generation, make_job, reference_manifest
@@ -88,7 +88,7 @@ def _snapshots(assets, transport, media_mode):
     return records
 
 
-def _reused(outputs, task, duration, validation, assets, source):
+def _reused(outputs, task, duration, validation, assets, source, *, bindings=()):
     text = outputs[0]
     manifest = reference_manifest(task, tuple(one.spec for one in assets))
     sections, issues = {}, ()
@@ -96,7 +96,8 @@ def _reused(outputs, task, duration, validation, assets, source):
         names = guide_prompt.FIELDS_FOR_MODE[task]
         _head, sections = split_sections(text, names, fallback=guide_prompt.BODY_FIELD[task])
         issues = checks.review(text, sections, names, task=task, duration=duration,
-                              having=[checks.TAG_KIND[one.role] for one in manifest if one.role in checks.TAG_KIND])
+                              having=[checks.TAG_KIND[one.role] for one in manifest if one.role in checks.TAG_KIND],
+                              bindings=bindings)
     provenance = {}
     if len(outputs) >= len(TEXT_OUTPUTS):
         try:
@@ -165,6 +166,7 @@ class MiniMaxH3ApiUniversalWriter:
             "model": ("STRING", {"default": "", "tooltip": "Empty uses the profile default. An explicit model ID must be allowed locally by this connection profile. Refresh models reads /models; it does not load or switch server processes."}),
             stacks.INPUT: (stacks.TYPE, {"lazy": True, "tooltip": stacks.TOOLTIP}),
             "edit_mode": ref_edit.input_spec(),
+            "candidate_lab": ("STRING", {"default": "", "dynamicPrompts": False, "tooltip": candidates.TOOLTIP}),
         }, "hidden": {"unique_id": "UNIQUE_ID", "extra_pnginfo": "EXTRA_PNGINFO"}}
 
     RETURN_TYPES = ("STRING",) * len(TEXT_OUTPUTS) + (SLOTS_TYPE,)
@@ -197,7 +199,7 @@ class MiniMaxH3ApiUniversalWriter:
                 repeat_last=False, library_pick="", media_mode="native", reference_descriptions="{}",
                 video_max_frames=8, video_sample_seconds=1.0, video_max_seconds=15.0, batch_video_fps=24.0,
                 audio_max_seconds=30.0, audio_sample_rate=16000, bypass=False, options=None, model="",
-                refmod_stack=None, edit_mode=ref_edit.STANDARD, extra_pnginfo=None, **references):
+                refmod_stack=None, edit_mode=ref_edit.STANDARD, extra_pnginfo=None, candidate_lab="", **references):
         if task not in guide_prompt.ALL_MODES:
             raise ContractError("Unknown H3 task.")
         if any(name not in {f"ref_{index}" for index in range(MAX_REFERENCES)} for name in references):
@@ -254,6 +256,20 @@ class MiniMaxH3ApiUniversalWriter:
             record = memory.recall(unique_id)
             return _reused(kept, record.task, record.about.get("duration", duration),
                            record.about.get("validation", "h3"), assets, "session") + (handed_on,)
+        lab = candidates.plan(candidate_lab, task, duration, resolution,
+                              ((a.spec.slot, a.spec.kind, a.spec.role, a.spec.clip_audio) for a in assets),
+                              validation=validation, edit_mode=edit_mode,
+                              layout=(reference_layout, reference_instructions, reference_descriptions))
+        if lab and lab.mode == "review":
+            return lab.preview(None, len(self.RETURN_TYPES), references=((a.spec.kind, a.spec.role) for a in assets))
+        if lab and lab.mode == "use":
+            bindings = ref_edit.bindings(task, reference_layout, ((a.spec.slot, a.spec.role) for a in assets), unique_id)
+            outputs = _reused((lab.items[lab.index],), task, duration, validation, assets,
+                              "candidate", bindings=bindings)
+            memory.keep(unique_id, NODE, outputs, given, fields=ALL_FIELDS if validation == "h3" else (),
+                        references=_snapshots(assets, None, "descriptions"), plain_text=validation == "custom")
+            NodeProgress(unique_id).finish("Using candidate " + str(lab.index + 1))
+            return outputs + (handed_on,)
         if type(temperature) not in (float, int) or temperature != -1 and not 0 <= temperature <= 2:
             raise ContractError("Invalid API temperature.")
         if type(seed) is not int or seed < -1:
@@ -301,6 +317,12 @@ class MiniMaxH3ApiUniversalWriter:
                 job = replace(job, system_prompt=ref_edit.extend(job.system_prompt, edit))
             progress.text("Writing through the selected API profile", force=True)
             with reasoning.capture(unique_id, NODE, profile.model, extra_pnginfo):
+                if lab:
+                    result = await client.complete_async(lab.api_job(job), cancelled=_cancelled)
+                    preview = lab.preview(result.text, len(self.RETURN_TYPES), job=job,
+                                          references=((a.spec.kind, a.spec.role) for a in assets))
+                    progress.finish("Choose a prompt in Candidate Lab")
+                    return preview
                 written = await write_async(job, client, repair_once=repair_once, cancelled=_cancelled,
                                             bindings=bindings)
         except ApiError as error:
